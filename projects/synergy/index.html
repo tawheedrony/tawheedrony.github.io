@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNERGY: Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry</title>
+<meta name="description" content="SYNERGY detects LLM-generated text by modeling, for each syntactic dependency relation, how a frozen language model's hidden states for the child and head tokens differ between human and machine text. No fine-tuning, no rewriting, one forward pass.">
+<meta property="og:title" content="SYNERGY: Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry">
+<meta property="og:description" content="Humans and LLMs realize the same grammatical relation with different hidden-state geometry. Explore the per-edge evidence and the results interactively.">
+<meta property="og:image" content="https://tawheedrony.github.io/projects/synergy/img/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://tawheedrony.github.io/projects/synergy/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="/assets/css/barron.css">
+<link rel="stylesheet" href="paper.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ EDIT ME: links ============
+     Paper / Code are shown as "coming soon" until you have URLs. To enable one, replace its
+     <span class="soon">…</span> with <a href="URL">Paper</a>. The BibTeX entry is near the bottom. -->
+
+<div class="page-layout" id="top">
+<aside class="toc-sidebar">
+  <div class="toc-header">Contents</div>
+  <ul class="toc-list" id="toc-list">
+    <li><a href="#framework">Framework</a></li><li><a href="#abstract">Abstract</a></li><li><a href="#evidence">Edge evidence</a></li><li><a href="#method">Methodology</a></li><li><a href="#results">Results</a></li><li><a href="#frontier">Frontier LLMs</a></li><li><a href="#cost">Cost</a></li><li><a href="#ablation">Ablations</a></li><li><a href="#relations">Relations</a></li><li><a href="#bibtex">Citation</a></li>
+  </ul>
+</aside>
+
+<main class="paper-main">
+<nav class="paper-nav">
+  <a href="/">&larr; Tawheed Islam</a>
+  <div class="paper-nav-links">
+    <span class="soon">Paper (coming soon)</span> /
+    <span class="soon">Code (coming soon)</span> /
+    <a href="https://huggingface.co/datasets/tawheed21/SYNERGY-LGT-Text-Detection-Dataset">Data</a> /
+    <a href="#bibtex">BibTeX</a>
+  </div>
+</nav>
+
+<header class="paper-header">
+  <h1 class="paper-title"><span class="sr-only">SYNERGY</span>
+    <svg class="title-syn" id="title-syn" viewBox="0 0 560 200" aria-hidden="true" focusable="false"></svg>
+    <span class="sub">Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry</span>
+  </h1>
+  <div class="paper-authors author-blocks">
+    <div class="author-entry"><span class="author-name"><a href="/">Md Tawheedul Islam Bhuian</a></span></div><div class="author-entry"><span class="author-name">Md. Farhan Shadiq</span></div><div class="author-entry"><span class="author-name">Kyoung-Don Kang</span></div>
+  </div>
+  <div class="paper-affil">School of Computing, State University of New York at Binghamton</div>
+  <div class="paper-affil"><b>AAAI 2027</b></div>
+  <p class="tldr"><b>TL;DR:</b> Humans and LLMs realize the same grammatical relation (a subject, a determiner, a modifier) with differently shaped hidden states. SYNERGY fits one closed-form discriminant per dependency relation over a frozen encoder and averages the per-edge evidence into a document score: no fine-tuning, no rewriting, one forward pass.</p>
+</header>
+
+<!-- ============ 1. Framework (animated) ============ -->
+<section id="framework">
+  <h2 class="section-heading" id="h-framework">Framework<a class="heading-anchor" href="#framework" title="Permalink">#</a></h2>
+  <div class="card fw" id="fw">
+    <div class="fw-controls">
+      <button class="btn fw-play" type="button" aria-pressed="false">Pause</button>
+      <button class="btn fw-replay" type="button">Replay</button>
+    </div>
+    <div class="fw-scroll">
+      <svg viewBox="0 0 1060 330" role="img" aria-label="Animated diagram of SYNERGY: a sentence is dependency-parsed and passed through a frozen encoder; each dependency edge becomes the concatenated, normalized hidden states of its child and head; the edge is scored against human and LLM Gaussians fitted for its relation; the separation-weighted average of edge scores is compared with a threshold"></svg>
+    </div>
+    <ol class="fw-steps">
+      <li tabindex="0"><b>Dependency parse</b>spaCy splits the text into sentences and links every token (child) to its syntactic head with a relation \(r\), such as <code>amod</code> or <code>nsubj</code>.</li>
+      <li tabindex="0"><b>Frozen encoder</b>A frozen RoBERTa-Base gives each word a penultimate-layer hidden state \(h_i\). Nothing is fine-tuned.</li>
+      <li tabindex="0"><b>Edge feature</b>Each edge \(e=(u,v)\) becomes the child and head states side by side, \(\tilde x_e=[h_u;h_v]/\lVert\cdot\rVert_2\).</li>
+      <li tabindex="0"><b>Per-relation Gaussians</b>For every relation, human and LLM edges get their own mean and share one Ledoit&ndash;Wolf-shrunk covariance.</li>
+      <li tabindex="0"><b>Edge score</b>The tied covariance makes the log-likelihood ratio linear: \(s_e=w_r^\top(\tilde x_e-m_r)\). Positive means LLM-like.</li>
+      <li tabindex="0"><b>Document score</b>Edge scores are averaged with weights \(\alpha_r\), the Mahalanobis separation of each relation, and compared with a threshold \(\tau\).</li>
+    </ol>
+  </div>
+  <p class="caption narrow"><b>How SYNERGY scores a text.</b> Schematic with a synthetic sentence and values; click a step to jump to it.</p>
+</section>
+
+
+<section class="abstract narrow" id="abstract">
+  <h2 class="section-heading" id="h-abstract">Abstract<a class="heading-anchor" href="#abstract" title="Permalink">#</a></h2>
+As large language models (LLMs) generate increasingly fluent and human-like text, LLM-generated text detection has become essential for preserving academic integrity, combating misinformation, and ensuring content provenance. Existing detectors face fundamental limitations: many rely on computationally expensive rewriting, require costly model training, or summarize entire documents into coarse representations that overlook fine-grained linguistic structure. We argue that the key distinction between human and machine writing lies not only in <em>what</em> is written but also in <em>how</em> grammatical relationships are internally represented by language models. Based on this, we propose SYNERGY, a post-hoc LLM-generated text detection framework that characterizes the geometric organization of hidden representations associated with syntactic dependencies. Without backbone fine-tuning, gradient-based optimization, or rewriting, SYNERGY captures localized structural patterns that distinguish human-written and LLM-generated text. Extensive experiments across diverse domains, LLMs, and adversarial edit scenarios demonstrate that SYNERGY consistently achieves competitive performance. This indicates that geometry modeling of syntactic dependency representation provides a robust foundation for post-hoc LLM text detection by approaching the accuracy of fine-tuned methods while substantially reducing the computational costs.
+</section>
+
+
+<!-- ============ 2. Edge evidence explorer ============ -->
+<section id="evidence">
+  <h2 class="section-heading" id="h-evidence">Every dependency edge casts a vote<a class="heading-anchor" href="#evidence" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>Below are a human-written XSum article and a Llama-2-70B article written for the same story, scored by SYNERGY fitted on the XSum reference set. Each word is shaded by the evidence \(\alpha_r s_e\) of the edge from that word to its head: <span class="hum">blue</span> is human-like, <span class="mach">red</span> is LLM-like. The document score is their weighted average, and it splits exactly into one contribution per relation, \(S(T)=\sum_r C_r(T)\).</p>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="controls">
+      <div class="ctl"><span class="lab">Text</span><div class="seg" id="ex-doc"></div></div>
+    </div>
+    <div class="split">
+      <div>
+        <div class="ex-text" id="ex-text" aria-label="Text with each word shaded by its edge evidence"></div>
+        <div class="ex-scale"><span>human-like</span><i></i><span>LLM-like</span><span>&middot; hover a word for its relation and score</span></div>
+      </div>
+      <div class="readout">
+        <h4>Document score</h4>
+        <div class="stat-row" style="margin:0">
+          <div class="stat"><div class="v num" id="ex-S"></div><div class="k">\(S(T)\)</div></div>
+          <div class="stat"><div class="v num" id="ex-tau" style="color:var(--ink-2)"></div><div class="k">threshold \(\tau\)</div></div>
+        </div>
+        <div class="ex-verdict" id="ex-verdict"></div>
+        <h4 style="margin-top:8px">Relation contributions</h4>
+        <p class="note" style="margin:-6px 0 0">The 12 largest \(C_r(T)\); together all relations sum to \(S(T)\).</p>
+        <svg class="chart" id="ex-rel" role="img" aria-label="Contribution of each dependency relation to the document score"></svg>
+        <p class="note" id="ex-sel"></p>
+      </div>
+    </div>
+  </div>
+  <p class="caption narrow"><b>Per-edge evidence on XSum item 969.</b> Real model outputs (RoBERTa-Base, spaCy <code>en_core_web_sm</code>, \(n_{\min}=30\)). Shading is clipped at \(|\alpha_r s_e|=40\). Grey words are sentence roots, which have no head.</p>
+</section>
+
+
+<!-- ============ 3. Method ============ -->
+<section id="method">
+  <h2 class="section-heading" id="h-method">Methodology<a class="heading-anchor" href="#method" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p><b>Hypothesis.</b> For each dependency relation \(r\), the distribution of edge-level hidden-state features differs between human-written text (HWT) and LLM-generated text (LGT). Collapsing a document into one vector hides these local differences; modeling them one relation at a time keeps them, and keeps each estimation problem small.</p>
+  </div>
+  <figure>
+    <div class="imgbox bare"><img src="img/framework.png" alt="SYNERGY overview: dependency parsing of human and LLM text, per-edge feature modeling, learned per-relation shift, document score and score distribution" width="1692" height="442"></div>
+    <figcaption><b>Overview.</b> Dependency-based structural features are modeled per relation, projected onto a discriminant direction and aggregated into a document score \(S\) that is compared with a threshold \(\tau\). All statistics are estimated once from a labeled reference set.</figcaption>
+  </figure>
+    <div class="steps two" style="margin-top:18px">
+      <div class="step">
+        <h3>Edge features</h3>
+        <p>For every dependency edge \(e=(u,v)\) with relation \(\rho(e)\), concatenate the frozen hidden states of the child and the head (first sub-word of each word) and project onto the unit sphere.</p>
+        <div class="eq">\[ \tilde x_e=\frac{[h_u;h_v]}{\lVert [h_u;h_v]\rVert_2}\in\mathbb R^{2D} \]</div>
+      </div>
+      <div class="step">
+        <h3>Per-relation Gaussians, tied covariance</h3>
+        <p>For each relation with at least \(n_{\min}=30\) edges per class, estimate a <span class="hum">human</span> mean, an <span class="mach">LLM</span> mean, and one pooled covariance, shrunk toward a scaled identity with the analytic Ledoit&ndash;Wolf \(\gamma_r\). Rarer relations share a global fallback.</p>
+        <div class="eq">\[ \hat\Sigma_{r,\gamma_r}=(1-\gamma_r)\hat\Sigma_r+\gamma_r\tfrac{\operatorname{Tr}(\hat\Sigma_r)}{d}I_d \]</div>
+      </div>
+      <div class="step">
+        <h3>A closed-form linear discriminant per relation</h3>
+        <p>With a shared covariance the Bayes rule is linear. The edge score is exactly the Gaussian log-likelihood ratio of LLM over human.</p>
+        <div class="eq">\[ w_r=\hat\Sigma_{r,\gamma_r}^{-1}(\hat\mu_{\mathrm M,r}-\hat\mu_{\mathrm H,r}),\quad s_e=w_{\rho(e)}^\top(\tilde x_e-m_{\rho(e)}) \]</div>
+      </div>
+      <div class="step">
+        <h3>Separation-weighted document score</h3>
+        <p>Weight each edge by its relation's Mahalanobis separation \(\alpha_r=\sqrt{w_r^\top(\hat\mu_{\mathrm M,r}-\hat\mu_{\mathrm H,r})}\) and average, so longer texts do not score higher. Flag the text as LLM-generated if \(S(T)>\tau\).</p>
+        <div class="eq">\[ S(T)=\frac{\sum_{e\in\mathcal E(T)}\alpha_{\rho(e)}\,s_e}{\sum_{e\in\mathcal E(T)}\alpha_{\rho(e)}} \]</div>
+      </div>
+    </div>
+</section>
+
+
+<!-- ============ 4. Results ============ -->
+<section id="results">
+  <h2 class="section-heading" id="h-results">Results<a class="heading-anchor" href="#results" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>SYNERGY is compared with 13 detectors on DetectRL (arXiv abstracts, XSum news, Writing Prompts stories, Yelp reviews; ChatGPT, Claude, PaLM and Llama-2 generations; prompt, paraphrase, perturbation and mixing attacks on either side) and on ten open-weight generators. F1 uses a threshold calibrated on the reference split and applied unchanged to the test split.</p>
+  </div>
+  <div class="stat-row">
+    <div class="stat"><div class="v">99.4%</div><div class="k">average AUROC across the four DetectRL domains</div></div>
+    <div class="stat"><div class="v">99.2%</div><div class="k">average AUROC under human- and machine-side attacks</div></div>
+    <div class="stat"><div class="v">87.5%</div><div class="k">average out-of-distribution F1, best of all detectors</div></div>
+    <div class="stat"><div class="v">24.1&nbsp;ms</div><div class="k">per text, with 1.2 GiB of GPU memory</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="controls">
+      <div class="ctl"><span class="lab">Benchmark</span><div class="seg" id="bn-set"></div></div>
+    </div>
+    <div class="controls">
+      <div class="ctl"><span class="lab">Metric</span><div class="seg" id="bn-metric"></div></div>
+      <div class="ctl"><span class="lab">Column</span><select id="bn-col" aria-label="Benchmark column"></select></div>
+    </div>
+    <p class="summary" id="bn-summary"></p>
+    <svg class="chart" id="bn-chart" role="img" aria-label="Detector scores on the selected benchmark, sorted"></svg>
+    <div class="legend-inline" id="bn-legend"></div>
+    <p class="note" id="bn-note"></p>
+  </div>
+</section>
+
+
+<!-- ============ 5. Frontier ============ -->
+<section id="frontier">
+  <h2 class="section-heading" id="h-frontier">Frontier LLMs, seen and unseen<a class="heading-anchor" href="#frontier" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>We answered the DetectRL human prompts with four frontier models and calibrated each detector on one of them. The diagonal is the same generator; every other cell applies the detector and its threshold to a generator it never saw.</p>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="controls">
+      <div class="ctl"><span class="lab">Metric</span><div class="seg" id="fr-metric"></div></div>
+      <div class="ctl"><span class="lab">Compare against</span><select id="fr-base-sel" aria-label="Baseline detector"></select></div>
+    </div>
+    <p class="summary" id="fr-summary"></p>
+    <div class="readout" style="gap:18px">
+      <div>
+        <h4 class="note" style="margin:0 0 6px;font-weight:700;color:var(--ours)">SYNERGY <span style="font-weight:400;color:var(--ink-3)">(small numbers: difference to the baseline)</span></h4>
+        <div class="table-scroll" id="fr-ours"></div>
+      </div>
+      <div>
+        <h4 class="note" style="margin:0 0 6px;font-weight:700" id="fr-base-name"></h4>
+        <div class="table-scroll" id="fr-base"></div>
+      </div>
+    </div>
+  </div>
+  <figure>
+    <div class="imgbox bare"><img src="img/score_distributions.png" alt="Score densities of human and LLM text for RepreGuard and SYNERGY on GPT-5.6 Luna, Claude Sonnet 5, Llama-4 Maverick and DeepSeek-V4 Pro" loading="lazy" width="1540" height="1034"></div>
+    <figcaption><b>Score separation on the four frontier generators.</b> SYNERGY's scores center on opposite sides of zero for human and LLM text, with less density overlap than RepreGuard's.</figcaption>
+  </figure>
+</section>
+
+
+<!-- ============ 6. Cost ============ -->
+<section id="cost">
+  <h2 class="section-heading" id="h-cost">One small forward pass<a class="heading-anchor" href="#cost" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>SYNERGY needs one pass of a frozen RoBERTa-Base and a parser, then a few dot products. The strongest baselines rely on billion-parameter surrogate models; rewrite-based L2D also generates about 854 tokens per text. Measured on arXiv, batch size 1, FP32, from raw text to score.</p>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="controls">
+      <div class="ctl"><span class="lab">Measure</span><div class="seg" id="cost-key"></div></div>
+    </div>
+    <svg class="chart" id="cost-chart" role="img" aria-label="Per-text cost of each detector"></svg>
+  </div>
+</section>
+
+
+<!-- ============ 7. Ablations ============ -->
+<section id="ablation">
+  <h2 class="section-heading" id="h-ablation">What matters<a class="heading-anchor" href="#ablation" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>Each ablation changes one part of SYNERGY and reports the four DetectRL domains. Dependency edges beat adjacent or random token pairs, per-relation covariance beats a single one, and shrinkage is essential. Backbone and aggregation choices matter little.</p>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="controls">
+      <div class="ctl"><span class="lab">Ablation</span><div class="seg" id="ab-group"></div></div>
+      <div class="ctl"><span class="lab">Metric</span><div class="seg" id="ab-metric"></div></div>
+    </div>
+    <div class="table-scroll" id="ab-table"></div>
+    <p class="note" id="ab-note"></p>
+  </div>
+</section>
+
+
+<!-- ============ 8. Relations ============ -->
+<section id="relations">
+  <h2 class="section-heading" id="h-relations">Which relations carry the signal<a class="heading-anchor" href="#relations" title="Permalink">#</a></h2>
+  <div class="narrow">
+    <p>Frequent relations such as <code>punct</code>, <code>det</code>, <code>prep</code> and <code>pobj</code> carry most of the total weight because their evidence accumulates over many edges. Rare relations such as <code>intj</code>, <code>preconj</code> and <code>meta</code> separate the classes more per occurrence but appear seldom. Weighting by \(\alpha_r\) lets common relations provide stability and rare ones contribute strong signals when present.</p>
+  </div>
+  <figure class="narrow">
+    <div class="imgbox bare"><img src="img/relation_importance.png" alt="Radial bar charts of relation contribution in arXiv, XSum, Reviews and Writing" loading="lazy" width="1540" height="1606"></div>
+    <figcaption><b>Contribution of dependency relations across four domains.</b> Each spoke is one relation. Color is its separation weight \(\alpha_r\); bar length is its share of total weight, \(\alpha_r n_r/\sum_{r'}\alpha_{r'}n_{r'}\), on a log radius. Grey labels mark relations absent from a domain.</figcaption>
+  </figure>
+</section>
+
+
+<!-- ============ BibTeX ============ -->
+<section id="bibtex" class="narrow">
+  <h2 class="section-heading" id="h-bibtex">Citation<a class="heading-anchor" href="#bibtex" title="Permalink">#</a></h2>
+  <div class="bibwrap">
+    <button class="btn" id="bib-copy" type="button">Copy</button>
+<pre class="bib" id="bib">@inproceedings{bhuian2027synergy,
+  title     = {{SYNERGY}: Post-Hoc {LLM}-Generated Text Detection via
+               Syntactic Embedding and Relational Geometry},
+  author    = {Islam Bhuian, Md Tawheedul and Shadiq, Md. Farhan and
+               Kang, Kyoung-Don},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</pre>
+  </div>
+</section>
+
+<footer class="paper-footer">&copy; 2026 the authors &middot; <a href="/">tawheedrony.github.io</a> &middot; Design from <a href="https://github.com/jonbarron/jonbarron.github.io/tree/master/tex_to_html">Jon Barron's paper pages</a>.</footer>
+</main>
+<div class="layout-spacer" aria-hidden="true"></div>
+
+</div>
+
+<div class="tip" id="tip" role="status"></div>
+
+<script src="data.js"></script>
+<script src="title.js"></script>
+<script src="app.js"></script>
+<script src="framework.js"></script>
+<script defer src="paper.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+</body>
+</html>

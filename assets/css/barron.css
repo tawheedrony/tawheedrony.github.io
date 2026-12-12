@@ -441,9 +441,10 @@ h2 {
 
 
 /* wider figure column for paper diagrams */
-.paper { grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
+.paper { grid-template-columns: min(360px, 45%) minmax(0, 1fr); align-items: center; }
 .paper-media img.thumb { background: #fff; }
 @media (max-width: 640px) { .paper { grid-template-columns: 1fr; } .paper-media { padding: 12px 12px 0; } .paper-info { padding: 8px 12px 12px; } }
 .paper-media { min-width: 0; }
 .paper-media a { display: block; }
 .paper-media img { width: 100%; max-width: 100%; height: auto; display: block; }
+

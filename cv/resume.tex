@@ -1,0 +1,138 @@
+% CV source. Build: ./cv/build.sh  ->  assets/pdf/TawheedIslam_Resume.pdf
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage[default]{lato}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.65in,top=0.55in,bottom=0.55in]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{amssymb}
+
+\hypersetup{colorlinks=true, urlcolor=blue, linkcolor=blue}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\linespread{1.1}
+
+% Section headings: large, normal weight, full-width rule underneath.
+\titleformat{\section}{\large\raggedright}{}{0em}{}[\vspace{-8pt}\rule{\textwidth}{0.5pt}]
+\titlespacing*{\section}{0pt}{7pt}{5pt}
+
+\setlist[itemize]{leftmargin=1.4em, label=\textbullet, itemsep=1pt, topsep=1pt, parsep=0pt, partopsep=0pt}
+
+% \entry{Bold title}{italic role / degree}{right-aligned date}
+\newcommand{\entry}[3]{%
+  \begin{tabularx}{\textwidth}{@{}X@{\hspace{1em}}r@{}}
+    \textbf{#1}#2 & \textit{#3}
+  \end{tabularx}\par\vspace{1pt}}
+% \edu{School}{italic degree}{date}
+\newcommand{\edu}[3]{%
+  \textbf{#1}\par
+  \begin{tabularx}{\textwidth}{@{}X r@{}}\textit{#2} & \textit{#3}\end{tabularx}\par}
+\newcommand{\me}{\textbf{Md Tawheedul Islam Bhuian}}
+\newcommand{\pubgroup}[1]{\vspace{2pt}\textbf{#1}\par}
+\newcommand{\tech}[1]{\textit{Technologies: #1}\par}
+
+\begin{document}
+
+\begin{center}
+  {\fontsize{24}{28}\selectfont Tawheed Islam}\par\vspace{4pt}
+  Binghamton, NY \textbar{} (607) 313-0528 \textbar{} tawheedrony@gmail.com \textbar{}
+  \href{https://www.linkedin.com/in/tawheed-rony}{LinkedIn} \textbar{}
+  \href{https://github.com/tawheedrony}{GitHub} \textbar{}
+  \href{https://tawheedrony.github.io}{Portfolio}
+\end{center}
+
+\section{Education}
+\edu{Binghamton University, State University of New York}{Ph.D. in Computer Science}{Aug 2026 -- Present}
+\edu{Binghamton University, State University of New York}{Master of Science in Computer Science, Artificial Intelligence Track}{Aug 2026}
+\textbf{Cumulative GPA:} 4.0/4.00\par
+\edu{Bangladesh University of Engineering \& Technology}{Bachelor of Science in Electrical and Electronic Engineering}{May 2022}
+
+\section{Research Interest}
+Language and vision-language models, robust and efficient machine learning (out-of-distribution detection, test-time adaptation, edge AI), and their extension to other modalities.
+
+\section{Publications}
+\pubgroup{Accepted}
+\begin{itemize}
+  \item \me*, Md Farhan Sadiq, Kyoung-Don Kang. ``SYNERGY: Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry.'' \textit{AAAI Conference on Artificial Intelligence (AAAI)}, 2027. \href{https://tawheedrony.github.io/projects/synergy/}{Project Page}
+\end{itemize}
+\pubgroup{Under Review}
+\begin{itemize}
+  \item \me*, Md Farhan Sadiq, Rahim Hossain, Kyoung-Don Kang. ``Mosaic: Improving Out-of-Distribution Detection in Vision Transformers with Patch Representations.'' \textit{Under review}, 2026. \href{https://tawheedrony.github.io/projects/mosaic/}{Project Page}
+  \item Rahim Hossain*, \me*, Md Farhan Sadiq, Kyoung-Don Kang. ``LSF: Layer Selection and Fusion for Post-Hoc Out-of-Distribution Detection.'' \textit{Under review}, 2026.
+\end{itemize}
+\pubgroup{Published}
+\begin{itemize}
+  \item Rahim Hossain, \me, Kyoung-Don Kang. ``TDA-L: Reducing Latency and Memory Consumption of Test-Time Adaptation for Real-Time Intelligent Sensing.'' \textit{Sensors}, 2025. \href{https://www.mdpi.com/1424-8220/25/12/3574}{MDPI}
+  \item \me*, Sadequal Islam, Md Forkan Uddin. ``Shared Encoder with Attention for Non-Intrusive Appliance Load Monitoring.'' \textit{IEEE ICPS}, 2023. \href{https://ieeexplore.ieee.org/document/10428851}{IEEE Xplore}
+  \item Rafid Umayer Murshed, Sandip Kollol Dhruba, \me, Mst.\ Rumi Akter. ``Automated Level Crossing System: A Computer Vision Based Approach with Raspberry Pi Microcontroller.'' \textit{ICECE}, 2022. \href{https://ieeexplore.ieee.org/document/10089007}{IEEE Xplore}
+\end{itemize}
+{\small * denotes first author / equal contribution.}
+
+\section{Work Experience}
+\entry{Telnyx LLC,}{ \textit{Software Engineer} \textbar{} Remote}{Apr 2023 -- Dec 2025}
+\begin{itemize}
+  \item Automated scripts for detection and reporting of billing discrepancies in telemetry records.
+  \item Contributed to the analytics pipeline for a wireless and IoT networking product.
+  \item Designed and deployed a real-time competitor rate integration pipeline for an external pricing API.
+  \item Developed routing and pricing reports which supported vendor negotiations to reduce carrier costs.
+  \item Built bots and tools for the billing support team to let customers self-serve recurrent issues.
+\end{itemize}
+\entry{Moonfrog Labs,}{ \textit{Data Engineer} \textbar{} Remote}{Oct 2020 -- Mar 2023}
+\begin{itemize}
+  \item Developed reporting metrics for monitoring growth, economy, revenue, campaigns and user acquisition.
+  \item Designed end-to-end analytics ETL pipeline for marketing platforms and reporting.
+  \item Standardized user acquisition managers' campaign analytics and dashboarding processes.
+  \item Engaged in full lifecycle of experiment setup, monitoring, A/B testing and final readouts.
+  \item Developed an ML model to predict in-app purchases from gameplay and statistical measures.
+\end{itemize}
+
+\section{Project Experience}
+\entry{PennyWise: AI Receipt and Expense Tracker,}{ \textit{Co-Developer}}{Feb 2026}
+\tech{React, FastAPI, PostgreSQL, Tesseract OCR, LLM Agents, Google OAuth, JWT \textbar{} \href{https://devpost.com/software/pennywise-oa3f9r}{Devpost}}
+\begin{itemize}
+  \item Built a full-stack app with Google OAuth login, receipt image upload, and spending data stored in PostgreSQL.
+  \item Extracted receipt text with Tesseract OCR and used an LLM agent to turn it into validated structured JSON.
+  \item Added an AI agent that answers questions about a user's spending.
+\end{itemize}
+\entry{RT-LLM-Bench: LLM Inference Benchmark,}{ \textit{Developer}}{Dec 2025}
+\tech{Python, llama.cpp, Bash, GGUF \textbar{} \href{https://github.com/tawheedrony/rt-llm-bench}{GitHub}}
+\begin{itemize}
+  \item Built a benchmark harness measuring latency variance and p99/max behavior of small LLMs on llama.cpp.
+  \item Compared model size, quantization, context length, sampling strategy, and CPU-pinned vs.\ contended environments.
+\end{itemize}
+\entry{Real-Time Shopify Order Tracker,}{ \textit{Project Lead}}{Dec 2023 -- Feb 2024}
+\tech{Python, PostgreSQL, Looker Studio \textbar{} \href{https://github.com/tawheedrony/17track-dash}{GitHub}}
+\begin{itemize}
+  \item Built a Looker Studio dashboard and Python/PostgreSQL backend for tracking bulk Shopify shipments.
+  \item Delivered an executable that shippers use to get consolidated real-time insights.
+\end{itemize}
+\entry{Send Time Optimization for Campaigns,}{ \textit{Co-Developer}}{Mar 2023 -- Apr 2023}
+\tech{Python, AWS Redshift/S3, AWS SageMaker \textbar{} \href{https://github.com/tawheedrony/email-sto}{GitHub}}
+\begin{itemize}
+  \item Developed a send time optimization framework for $\sim$1B SMS and email campaign entries.
+\end{itemize}
+\entry{Real-Time Speech to Braille Converter,}{ \textit{Co-Developer}}{Mar 2020 -- Aug 2020}
+\tech{Python, STM32, Proteus, Google Voice API \textbar{} \href{https://github.com/tawheedrony/speech2braile}{GitHub}}
+\begin{itemize}
+  \item Designed a voice-to-braille system on an STM32 microcontroller with a braille display.
+\end{itemize}
+
+\section{Technical Skills}
+\textbf{Languages:} C, C++, Python, JavaScript, MATLAB, SQL, x86 Assembly\par
+\textbf{Software:} Git, Unix, Docker, Airflow, Rundeck, Looker, Metabase\par
+\textbf{Hardware:} Raspberry Pi, Jetson TX2/Orin\par
+\textbf{ML Frameworks:} PyTorch, TensorFlow, JAX, Scikit-learn, Spark\par
+\textbf{LLM \& AI Tools:} vLLM, Ray, llama.cpp, LangChain, OpenAI/Anthropic APIs, CUDA\par
+
+\section{Honors \& Leadership}
+\entry{4th Deloitte Quantum Sustainability Challenge,}{ \textit{Second Runner-Up}}{Jun 2026}
+\entry{Binghamton University Graduate Student Organization,}{ \textit{Treasurer, BGSA}}{Sep 2025 -- Aug 2026}
+\begin{itemize}
+  \item Organize socio-cultural events and maintain budgets for the Bangladeshi Graduate Student Association.
+\end{itemize}
+
+\end{document}

@@ -15,3 +15,7 @@ exclude:
   - LICENSE
   - README.md
   - vendor
+  - Dockerfile
+  - docker-compose.yml
+  - cv/resume.tex
+  - cv/build.sh
