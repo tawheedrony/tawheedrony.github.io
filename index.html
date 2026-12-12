@@ -14,7 +14,7 @@
     <meta property="og:image" content="https://tawheedrony.github.io/assets/img/prof_pic.jpg">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎩</text></svg>">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" type="text/css" href="/assets/css/barron.css">
+    <link rel="stylesheet" type="text/css" href="/assets/css/barron.css?v=1797046860">
   </head>
 
   <body>
@@ -47,6 +47,7 @@
         <h2>News</h2>
       </section>
       <ul class="news-list">
+        <li><span class="news-date">Nov 2026</span> My first-authored paper, <a href="/projects/synergy/">SYNERGY</a>, was accepted to AAAI-27!</li>
         <li><span class="news-date">Aug 2026</span> Started my PhD!</li>
         <li><span class="news-date">Aug 2026</span> Defended my MS thesis and completed my MS with a CGPA of 4.0!</li>
         <li><span class="news-date">Jun 2026</span> My team placed third in the <a href="https://lnkd.in/p/gKj9V9-F">4th Deloitte Quantum Sustainability Challenge</a>!</li>
@@ -64,13 +65,25 @@
       <section class="papers">
         <article class="paper highlighted">
           <div class="paper-media">
-            <a href="/mosaic/img/overview.svg"><img class="thumb" src="/mosaic/img/overview.svg" alt="Mosaic overview"></a>
+            <a href="/projects/synergy/"><img class="thumb" src="/projects/synergy/img/thumb.png" alt="Overview of the SYNERGY framework"></a>
           </div>
           <div class="paper-info">
-            <a href="/mosaic/" class="papertitle">Mosaic: Improving Out-of-Distribution Detection in Vision Transformers with Patch Representations</a>
+            <a href="/projects/synergy/" class="papertitle">SYNERGY: Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry</a>
+            <div class="paper-authors"><strong>Md Tawheedul Islam Bhuian</strong>*, Md Farhan Sadiq, Kyoung-Don Kang</div>
+            <div class="paper-venue"><strong class="award">AAAI 2027 &middot; Accepted</strong></div>
+            <div class="paper-links"><a href="/projects/synergy/">project page</a></div>
+            <p class="paper-desc">SYNERGY models the class-conditional Gaussian geometry of hidden states for each syntactic dependency relation and aggregates relation-level scores into a post-hoc detector of LLM-generated text.</p>
+          </div>
+        </article>
+        <article class="paper highlighted">
+          <div class="paper-media">
+            <a href="/projects/mosaic/"><img class="thumb" src="/projects/mosaic/img/thumb.png" alt="Overview of the Mosaic framework"></a>
+          </div>
+          <div class="paper-info">
+            <a href="/projects/mosaic/" class="papertitle">Mosaic: Improving Out-of-Distribution Detection in Vision Transformers with Patch Representations</a>
             <div class="paper-authors"><strong>Md Tawheedul Islam Bhuian</strong>*, Md Farhan Sadiq, Rahim Hossain, Kyoung-Don Kang</div>
             <div class="paper-venue"><em>Under Review</em>, 2026</div>
-            <div class="paper-links"><a href="/mosaic/">project page</a></div>
+            <div class="paper-links"><a href="/projects/mosaic/">project page</a></div>
             <p class="paper-desc">Global penultimate-layer features can miss OOD evidence carried by patch tokens. Mosaic pools patch tokens into an image descriptor, models its class-conditional geometry, and combines Mahalanobis distances from the global and patch feature spaces.</p>
           </div>
         </article>
@@ -83,29 +96,6 @@
             <div class="paper-authors">Rahim Hossain*, <strong>Md Tawheedul Islam Bhuian</strong>*, Md Farhan Sadiq, Kyoung-Don Kang</div>
             <div class="paper-venue"><em>Under Review</em>, 2026</div>
                         <p class="paper-desc">The penultimate layer is tuned for class separation and can hide low-level signs of distribution shift. LSF selects the intermediate layer with the largest entropy-density drop and fuses it with the penultimate layer for post-hoc OOD detection.</p>
-          </div>
-        </article>
-        <article class="paper highlighted">
-          <div class="paper-media">
-            <a href="/assets/img/papers/synergy.png"><img class="thumb" src="/assets/img/papers/synergy.png" alt="Overview of the SYNERGY framework"></a>
-          </div>
-          <div class="paper-info">
-            <span class="papertitle">SYNERGY: Post-Hoc LLM-Generated Text Detection via Syntactic Embedding and Relational Geometry</span>
-            <div class="paper-authors"><strong>Md Tawheedul Islam Bhuian</strong>*, Md Farhan Sadiq, Kyoung-Don Kang</div>
-            <div class="paper-venue"><em>Under Review</em>, 2026</div>
-            <p class="paper-desc">SYNERGY models the class-conditional Gaussian geometry of hidden states for each syntactic dependency relation and aggregates relation-level scores into a post-hoc detector of LLM-generated text.</p>
-          </div>
-        </article>
-        <article class="paper">
-          <div class="paper-media">
-            <a href="/assets/img/papers/fate.png"><img class="thumb" src="/assets/img/papers/fate.png" alt="FATE qualitative comparison of bounding boxes"></a>
-          </div>
-          <div class="paper-info">
-            <a href="https://arxiv.org/abs/2606.17334" class="papertitle">FATE: Pillar Encoding and Frequency-Aware Training for Event-Based Object Detection</a>
-            <div class="paper-authors"><strong>Md Tawheedul Islam Bhuian</strong>*, Kyoung-Don Kang</div>
-            <div class="paper-venue"><em>arXiv</em>, 2026</div>
-            <div class="paper-links"><a href="https://arxiv.org/abs/2606.17334">arXiv</a></div>
-            <p class="paper-desc">Fixed temporal sub-bins discard fine timing in sparse event streams. FATE encodes spatial pillars with a Legendre polynomial basis and trains with temporally dense pseudo-labels for high-frequency detection.</p>
           </div>
         </article>
         <article class="paper">
@@ -150,5 +140,5 @@
         Design from <a href="https://github.com/jonbarron/jonbarron.github.io">Jon Barron's website</a>.
       </footer>
     </main>
-  </body>
+</body>
 </html>
