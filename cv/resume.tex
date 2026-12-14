@@ -33,7 +33,7 @@
   \begin{tabularx}{\textwidth}{@{}X r@{}}\textit{#2} & \textit{#3}\end{tabularx}\par}
 \newcommand{\me}{\textbf{Md Tawheedul Islam Bhuian}}
 \newcommand{\pubgroup}[1]{\vspace{2pt}\textbf{#1}\par}
-\newcommand{\tech}[1]{\textit{Technologies: #1}\par}
+\newcommand{\tech}[2]{\textit{Technologies: #1} \textbar{} #2\par}
 
 \begin{document}
 
@@ -52,7 +52,7 @@
 \edu{Bangladesh University of Engineering \& Technology}{Bachelor of Science in Electrical and Electronic Engineering}{May 2022}
 
 \section{Research Interest}
-Language and vision-language models, robust and efficient machine learning (out-of-distribution detection, test-time adaptation, edge AI), and their extension to other modalities.
+Language and vision-language models, representation geometry for robust and efficient ML (out-of-distribution \mbox{detection}, test-time adaptation, and image-text retrieval), and applications to edge devices and other modalities.
 
 \section{Publications}
 \pubgroup{Accepted}
@@ -91,32 +91,39 @@ Language and vision-language models, robust and efficient machine learning (out-
 \end{itemize}
 
 \section{Project Experience}
+\entry{FirmFix,}{ White Circle Halo Competition \textbar{}
+  \href{https://github.com/tawheedrony/halo/tree/work}{Code} \textbar{}
+  \href{https://huggingface.co/taw21/firmfix-qwen3.5-4b-lora}{Model} \textbar{}
+  \href{https://huggingface.co/datasets/taw21/firmfix-sft}{Data}}{\textup{Dec 2026}}
+\begin{itemize}
+  \item Fine-tuned Qwen3.5-4B on embedded C drivers, raising macro pass@1 from 9.35\% to 54.50\% on 418 held-out tasks.
+\end{itemize}
 \entry{PennyWise: AI Receipt and Expense Tracker,}{ \textit{Co-Developer}}{Feb 2026}
-\tech{React, FastAPI, PostgreSQL, Tesseract OCR, LLM Agents, Google OAuth, JWT \textbar{} \href{https://devpost.com/software/pennywise-oa3f9r}{Devpost}}
+\tech{React, FastAPI, PostgreSQL, Tesseract OCR, LLM Agents, Google OAuth, JWT}{\href{https://devpost.com/software/pennywise-oa3f9r}{Devpost}}
 \begin{itemize}
   \item Built a full-stack app with Google OAuth login, receipt image upload, and spending data stored in PostgreSQL.
   \item Extracted receipt text with Tesseract OCR and used an LLM agent to turn it into validated structured JSON.
   \item Added an AI agent that answers questions about a user's spending.
 \end{itemize}
 \entry{RT-LLM-Bench: LLM Inference Benchmark,}{ \textit{Developer}}{Dec 2025}
-\tech{Python, llama.cpp, Bash, GGUF \textbar{} \href{https://github.com/tawheedrony/rt-llm-bench}{GitHub}}
+\tech{Python, llama.cpp, Bash, GGUF}{\href{https://github.com/tawheedrony/rt-llm-bench}{GitHub}}
 \begin{itemize}
   \item Built a benchmark harness measuring latency variance and p99/max behavior of small LLMs on llama.cpp.
   \item Compared model size, quantization, context length, sampling strategy, and CPU-pinned vs.\ contended environments.
 \end{itemize}
 \entry{Real-Time Shopify Order Tracker,}{ \textit{Project Lead}}{Dec 2023 -- Feb 2024}
-\tech{Python, PostgreSQL, Looker Studio \textbar{} \href{https://github.com/tawheedrony/17track-dash}{GitHub}}
+\tech{Python, PostgreSQL, Looker Studio}{\href{https://github.com/tawheedrony/17track-dash}{GitHub}}
 \begin{itemize}
   \item Built a Looker Studio dashboard and Python/PostgreSQL backend for tracking bulk Shopify shipments.
   \item Delivered an executable that shippers use to get consolidated real-time insights.
 \end{itemize}
 \entry{Send Time Optimization for Campaigns,}{ \textit{Co-Developer}}{Mar 2023 -- Apr 2023}
-\tech{Python, AWS Redshift/S3, AWS SageMaker \textbar{} \href{https://github.com/tawheedrony/email-sto}{GitHub}}
+\tech{Python, AWS Redshift/S3, AWS SageMaker}{\href{https://github.com/tawheedrony/email-sto}{GitHub}}
 \begin{itemize}
   \item Developed a send time optimization framework for $\sim$1B SMS and email campaign entries.
 \end{itemize}
 \entry{Real-Time Speech to Braille Converter,}{ \textit{Co-Developer}}{Mar 2020 -- Aug 2020}
-\tech{Python, STM32, Proteus, Google Voice API \textbar{} \href{https://github.com/tawheedrony/speech2braile}{GitHub}}
+\tech{Python, STM32, Proteus, Google Voice API}{\href{https://github.com/tawheedrony/speech2braile}{GitHub}}
 \begin{itemize}
   \item Designed a voice-to-braille system on an STM32 microcontroller with a braille display.
 \end{itemize}
