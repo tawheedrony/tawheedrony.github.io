@@ -4,19 +4,19 @@
     <meta charset="utf-8">
     <title>Exploring Representation Geometry of Looped Transformers | Tawheed Islam</title>
     <meta name="author" content="Tawheed Islam">
-    <meta name="description" content="What happens to a hidden state when a language model runs the same layers two, four or 32 times? A layer-by-layer look at six looped models and two ordinary ones.">
+    <meta name="description" content="A layer-by-layer analysis of how repeated passes through a shared core change hidden representations across six looped language models and two non-looped controls.">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta property="og:title" content="Exploring Representation Geometry of Looped Transformers">
-    <meta property="og:description" content="What happens to a hidden state when a language model runs the same layers two, four or 32 times? A layer-by-layer look at six looped models and two ordinary ones.">
+    <meta property="og:description" content="A layer-by-layer analysis of how repeated passes through a shared core change hidden representations across six looped language models and two non-looped controls.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://tawheedrony.github.io/blog/exploring-representation-geometry-of-looped-transformers/">
     <meta property="og:image" content="https://tawheedrony.github.io/assets/img/blog/looped-geometry/rankme.png">
     <link rel="canonical" href="https://tawheedrony.github.io/blog/exploring-representation-geometry-of-looped-transformers/">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎩</text></svg>">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" type="text/css" href="/assets/css/barron.css?v=1798572430">
-    <link rel="stylesheet" type="text/css" href="/assets/css/blog.css?v=1798572430">
+    <link rel="stylesheet" type="text/css" href="/assets/css/barron.css?v=1798572755">
+    <link rel="stylesheet" type="text/css" href="/assets/css/blog.css?v=1798572755">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body)"></script>
@@ -25,129 +25,171 @@
   <body>
     <main class="page blog">
       <nav class="blog-nav">
-        <a href="/">Tawheed Islam</a> &nbsp;/&nbsp;
-        <a href="/blog/">Blog</a>
+        <a href="/">Tawheed Islam</a> &nbsp;/&nbsp; <a href="/blog/">Blog</a>
       </nav>
       <article class="post">
   <header class="post-header">
     <h1>Exploring Representation Geometry of Looped Transformers</h1>
-    <time class="post-date" datetime="2026-12-29T00:00:00+00:00">December 29, 2026</time>
+    <div class="post-date"><time datetime="2026-12-29T00:00:00+00:00">Dec 29, 2026</time> &middot; 22 min read &middot; <a href="https://github.com/tawheedrony/loop_hidden_geom">Code</a></div>
+
   </header>
-  <div class="post-body">
-<p>A looped transformer runs some of its layers more than once. The same weights are applied again and again, so the model gets deeper without getting bigger. The idea goes back at least to <a href="https://arxiv.org/abs/1807.03819">Universal Transformers</a>, and several recent open models now ship with it.</p>
+  <div class="post-body numbered">
+<h2 id="introduction">Introduction</h2>
 
-<p>That raises a simple question: <strong>what does each extra pass do to the representation?</strong> Does it refine one answer a little more each time, or does every pass do a different job?</p>
+<p>A <em>looped transformer</em> applies a block of its layers several times with the same weights. In a standard transformer, the number of parameters a model stores (its <em>size</em>) and the number of sequential computation steps each token undergoes (its <em>depth</em>) grow together. Looping separates the two: additional passes increase depth while leaving size unchanged (<a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre, 2026</a>). The idea dates back at least to the Universal Transformer (<a href="https://arxiv.org/abs/1807.03819">Dehghani et al., 2018</a>), and several recent open-weight language models have adopted it.</p>
 
-<p>To find out, I tracked hidden states through six looped models and two ordinary ones. In short:</p>
+<p>Recent work has examined what looping contributes to model behavior. In controlled experiments on small models, <a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre (2026)</a> shows that additional passes extend multi-step reasoning but do not increase the number of facts a model can store. Less is known about the internal effect of a pass in released models. This post asks <strong>how each additional pass changes the hidden representation</strong>: whether successive passes refine a single solution, repeat the same computation, or perform distinct functions.</p>
+
+<p>We track hidden states through six looped models and two non-looped controls. The analysis yields four findings:</p>
+
+<ol>
+  <li><strong>Looped models operate in distinct modes.</strong> Huginn converges toward a fixed state, whereas Nanbeige, Inkling, and Dory behave more like a fixed sequence of stages. The connection between passes appears to shape this behavior more than the number of passes.</li>
+  <li><strong>Geometry and loss capture different aspects of a pass.</strong> Nanbeige’s second pass reduces the loss by approximately 5 nats, while Dory’s three additional passes alter the representation at least as much yet together reduce it by only 0.07 nats.</li>
+  <li><strong>The connection filters the state between passes.</strong> At the pass boundaries of Nanbeige and Dory, a single direction holds 40–76% of the variance and the effective rank collapses. The connection discards this direction, so the state entering the next pass remains well spread, and removing variation along that direction preserves the loss.</li>
+  <li><strong>Shared layers retain a recognizable role across passes.</strong> The update a layer computes in one pass resembles its own update in the next, and this correspondence is clearer in updates than in states.</li>
+</ol>
+
+<p>The code, the metrics behind every figure, and the plotting scripts are available on <a href="https://github.com/tawheedrony/loop_hidden_geom">GitHub</a>.</p>
+
+<h2 id="background-and-terminology">Background and terminology</h2>
+
+<p>We follow the terminology of <a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre (2026)</a>, whose prelude/core/coda vocabulary originates with Huginn (<a href="https://arxiv.org/abs/2502.05171">Geiping et al., 2025</a>).</p>
+
+<p>Each token is represented by a vector, the <em>residual stream</em>. A layer reads this vector, computes an <em>update</em>, and adds it back to the stream. A looped transformer arranges its layers into three parts:</p>
 
 <ul>
-  <li><strong>Looping does not have to mean converging.</strong> Only one of the four loop designs settles to a fixed state. The others behave more like a fixed sequence of stages.</li>
-  <li><strong>How much a pass changes the representation says little about how much it lowers the loss.</strong></li>
-  <li><strong>The most dramatic geometric event, a rank collapse between passes, turned out to be functionally empty.</strong> One direction briefly holds 40–76% of the variance, and deleting it changes almost nothing.</li>
-  <li><strong>Shared layers do repeat similar work in each pass.</strong> This shows up more clearly in what a layer <em>adds</em> than in the state it outputs.</li>
+  <li>the <strong>prelude</strong>, a group of layers that runs once and maps token embeddings to the internal representation;</li>
+  <li>the <strong>core</strong>, the block of layers that is repeated;</li>
+  <li>the <strong>coda</strong>, a group of layers that runs once and maps the internal representation to a next-token prediction.</li>
 </ul>
 
-<h2 id="the-models">The models</h2>
+<p>One traversal of the core is a <strong>pass</strong>, and one execution of a layer is a <strong>layer application</strong>. A model with \(L_{\text{pre}}\) prelude layers, \(L_{\text{core}}\) core layers, and \(L_{\text{coda}}\) coda layers that performs \(T\) passes therefore stores \(L_{\text{pre}} + L_{\text{core}} + L_{\text{coda}}\) layers but applies \(L_{\text{pre}} + T\,L_{\text{core}} + L_{\text{coda}}\). We write \(h_{t,\ell}\) for the state read by core layer \(\ell\) in pass \(t\). We call the last layer application of a pass a <strong>pass boundary</strong>, and the operation that carries the state from one pass to the next the <strong>connection</strong>.</p>
+
+<h2 id="models">Models</h2>
 
 <table>
   <thead>
     <tr>
       <th>Model</th>
-      <th>Layers</th>
+      <th>Prelude / core / coda</th>
       <th>Passes</th>
+      <th>Layers stored</th>
+      <th>Layers applied</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">Muse Glimmer 1.5</a> (30B)</td>
-      <td>52, no loop</td>
-      <td>control</td>
+      <td>non-looped</td>
+      <td>–</td>
+      <td>52</td>
+      <td>52</td>
     </tr>
     <tr>
       <td><a href="https://huggingface.co/Qwen/Qwen3.5-4B">Qwen3.5 4B</a></td>
-      <td>32, no loop</td>
-      <td>control</td>
+      <td>non-looped</td>
+      <td>–</td>
+      <td>32</td>
+      <td>32</td>
     </tr>
     <tr>
       <td>Nanbeige <a href="https://huggingface.co/Nanbeige/Nanbeige4.2-3B">4.2</a> and <a href="https://huggingface.co/Nanbeige/Nanbeige4.3-3B">4.3</a> (3B)</td>
-      <td>all 22 looped</td>
+      <td>0 / 22 / 0</td>
       <td>2</td>
+      <td>22</td>
+      <td>44</td>
     </tr>
     <tr>
       <td>Inkling 2 <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini">Mini</a> and <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base">Mini Base</a></td>
-      <td>6 before, 12 looped, 6 after</td>
+      <td>6 / 12 / 6</td>
       <td>3</td>
+      <td>24</td>
+      <td>48</td>
     </tr>
     <tr>
       <td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16">Dory 2.0 4B</a></td>
-      <td>14 before, 24 looped, 14 after</td>
+      <td>14 / 24 / 14</td>
       <td>4</td>
+      <td>52</td>
+      <td>124</td>
     </tr>
     <tr>
       <td><a href="https://huggingface.co/tomg-group-umd/huginn-0125">Huginn 3.5B</a></td>
-      <td>2 before, 4 looped, 2 after</td>
+      <td>2 / 4 / 2</td>
       <td>32</td>
+      <td>8</td>
+      <td>132</td>
     </tr>
   </tbody>
 </table>
 
-<p>I call the layers before the loop the <em>prelude</em> and those after it the <em>coda</em>. Dory’s count treats each attention, recurrent or MLP block as its own layer, so its depth axis is not directly comparable with the others.</p>
+<p>For Dory, each attention, recurrent, or MLP block is counted as a separate layer, so its depth is not directly comparable with that of the other models; because <code class="language-plaintext highlighter-rouge">transformers</code> does not include Dory 2.0, we run it through a custom PyTorch port.</p>
 
-<p>The loops are also wired differently, and this turns out to matter:</p>
-
-<ul>
-  <li><strong>Nanbeige</strong> normalizes the output of pass 1 and feeds it straight back into layer 0.</li>
-  <li><strong>Inkling</strong> gives the first loop layer the same input in every pass.</li>
-  <li><strong>Dory</strong> blends each pass into a running state through a learned gate, and tells its layers which pass they are in.</li>
-  <li><strong>Huginn</strong> starts from random noise and updates it 32 times, re-reading the prompt each pass.</li>
-</ul>
-
-<h2 id="how-i-measured-geometry">How I measured geometry</h2>
-
-<p>I took 1,024 documents from <a href="https://arxiv.org/abs/2406.17557">FineWeb</a> (the <code class="language-plaintext highlighter-rouge">sample-10BT</code> subset) and 1,024 passages from <a href="https://arxiv.org/abs/1609.07843">WikiText</a>, each at least 64 words long and cut at 512 tokens. At every layer application I saved the hidden state of the <strong>last token</strong>. Inkling’s 24 layers therefore give 48 snapshots, and each snapshot is a cloud of 1,024 points.</p>
-
-<p>Three measures describe each cloud:</p>
+<p>The models also differ in the connection between passes, a distinction that proves important throughout the analysis:</p>
 
 <ul>
-  <li><strong><a href="https://arxiv.org/abs/2210.02885">RankMe</a></strong> is an effective rank: how many directions the cloud spreads over.</li>
-  <li><strong><a href="https://doi.org/10.1038/s41598-017-11873-y">TwoNN</a></strong> estimates intrinsic dimension from nearest-neighbour distances: how many dimensions the cloud has locally.</li>
-  <li><strong><a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens">Logit-lens</a> loss</strong> applies the model’s own output head at each layer and measures the negative log-likelihood (NLL) of the next token.</li>
+  <li><strong>Nanbeige</strong> uses a normalized form of <em>plain repetition</em>. The output of pass 1 is normalized and becomes the input to pass 2.</li>
+  <li><strong>Inkling</strong> <em>restarts from the prelude output</em>. The first core layer reads the same input in every pass, and later passes additionally receive a gated message from the previous pass (<a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre, 2026</a>).</li>
+  <li><strong>Dory</strong> uses a <em>gated update</em>. A learned gate blends the output of each pass into a running state, and the layers are conditioned on the current pass index.</li>
+  <li><strong>Huginn</strong> <em>re-reads the prelude output</em> at every pass while updating a state initialized with random noise.</li>
 </ul>
 
-<p>To compare two clouds I used linear <a href="https://arxiv.org/abs/1905.00414">CKA</a>, <a href="https://arxiv.org/abs/1706.05806">SVCCA</a> and <a href="https://arxiv.org/abs/1806.05759">projection-weighted CCA</a>. The setup borrows from two papers on layerwise geometry, <a href="https://arxiv.org/abs/2509.23024">Tracing the Representation Geometry of Language Models</a> and <a href="https://arxiv.org/abs/2511.20315">Geometry of Decision Making in Language Models</a>.</p>
+<h2 id="methodology">Methodology</h2>
 
-<p>The figures below show one model from each family. The links under them open versions with all eight.</p>
+<h3 id="data-and-representations">Data and representations</h3>
 
-<h3 id="a-trap-which-state-do-you-measure">A trap: which state do you measure?</h3>
+<p>We sample 1,024 documents from FineWeb (the <code class="language-plaintext highlighter-rouge">sample-10BT</code> subset; <a href="https://arxiv.org/abs/2406.17557">Penedo et al., 2024</a>) and 1,024 passages from WikiText (<a href="https://arxiv.org/abs/1609.07843">Merity et al., 2016</a>). Each text contains at least 64 words and is truncated to 512 tokens. At every layer application, we record the hidden state of the last token, yielding a cloud of 1,024 points per dataset; Inkling’s 24 stored layers thus produce 48 such clouds.</p>
 
-<p>Inkling’s raw layer outputs restart from zero every six layers. Measure those and you see a sawtooth that comes from the bookkeeping, not from the computation. For Inkling and Huginn I therefore analyze what each layer <em>reads</em>. For the other models I use the ordinary residual stream.</p>
+<h3 id="geometry-of-a-single-layer-application">Geometry of a single layer application</h3>
+
+<p>Three measures characterize each cloud:</p>
+
+<ul>
+  <li><em>RankMe</em> (<a href="https://arxiv.org/abs/2210.02885">Garrido et al., 2022</a>) is an effective rank that estimates the number of directions over which the cloud is spread.</li>
+  <li><em>TwoNN</em> (<a href="https://doi.org/10.1038/s41598-017-11873-y">Facco et al., 2017</a>) estimates intrinsic dimension—the number of dimensions the cloud occupies locally—from nearest-neighbor distances.</li>
+  <li><em>Logit-lens loss</em> (<a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens">nostalgebraist, 2020</a>) applies the model’s output head to an intermediate state and measures the negative log-likelihood (NLL) of the next token.</li>
+</ul>
+
+<h3 id="similarity-between-layer-applications">Similarity between layer applications</h3>
+
+<p>We compare pairs of clouds with linear CKA (<a href="https://arxiv.org/abs/1905.00414">Kornblith et al., 2019</a>), SVCCA (<a href="https://arxiv.org/abs/1706.05806">Raghu et al., 2017</a>), and both mean and projection-weighted CCA (<a href="https://arxiv.org/abs/1806.05759">Morcos et al., 2018</a>) on the top 50 principal components. The overall design draws on two studies of layerwise geometry in language models (<a href="https://arxiv.org/abs/2509.23024">Li et al., 2025</a>; <a href="https://arxiv.org/abs/2511.20315">Joshi et al., 2025</a>).</p>
+
+<p>Unless stated otherwise, figures show one model per family, and captions link to versions covering all models. In the figures, “loop” denotes the core.</p>
+
+<h3 id="choice-of-measured-state">Choice of measured state</h3>
+
+<p>Choosing which state to measure requires care. Inkling’s raw layer outputs reset to zero every six layers, so measuring them produces a sawtooth pattern that reflects how the model organizes its residual stream rather than what it computes. For Inkling and Huginn, we therefore analyze the input each layer reads; for all other models, we use the standard residual stream.</p>
 
 <p><img src="/assets/img/blog/looped-geometry/inkling_block_artifact.png" alt="Mean norm and TwoNN dimension of Inkling's layer inputs and raw layer outputs. The raw outputs form a sawtooth that resets every six layers." />
-<em>Inkling 2 Mini on WikiText. The raw output norm (green) resets every six layers, while the input each layer reads (blue) stays smooth.</em></p>
+<em>Inkling 2 Mini on WikiText. The norm of the raw output (green) resets every six layers, whereas the norm of the layer input (blue) remains smooth.</em></p>
 
-<h2 id="what-the-layers-look-like">What the layers look like</h2>
+<h2 id="geometry-across-layer-applications">Geometry across layer applications</h2>
 
-<h3 id="effective-rank-rises-and-falls-with-the-loop">Effective rank rises and falls with the loop</h3>
+<p>We first examine each layer application in isolation, asking whether the loop leaves a visible trace in the geometry.</p>
+
+<h3 id="effective-rank-follows-the-pass-structure">Effective rank follows the pass structure</h3>
 
 <p><img src="/assets/img/blog/looped-geometry/rankme.png" alt="RankMe across layers for six models. Inkling rises and falls within each pass, and Nanbeige and Dory drop sharply at pass boundaries." />
 <em>Effective rank after each layer application. <a href="/assets/img/blog/looped-geometry/full/geometry_profile.png">All models</a>.</em></p>
 
-<p>The two models without a loop change fairly smoothly. In the looped models, the loop is visible at a glance:</p>
+<p>In the two non-looped models, effective rank varies comparatively smoothly with depth. In the looped models, it reflects the pass structure in a way that depends on the connection:</p>
 
 <ul>
-  <li><strong>Inkling</strong> expands and compresses once per pass.</li>
-  <li><strong>Nanbeige and Dory</strong> collapse suddenly at pass boundaries, then recover one layer later. On FineWeb, Nanbeige 4.2 falls from 483 to 15 and back to more than 400. I come back to this below.</li>
-  <li><strong>Huginn</strong> falls into a small repeating cycle.</li>
+  <li>In <strong>Inkling</strong>, effective rank expands and contracts once per pass.</li>
+  <li>In <strong>Nanbeige and Dory</strong>, it collapses abruptly at pass boundaries and recovers one layer application later. On FineWeb, the effective rank of Nanbeige 4.2 falls from 483 to 15 and returns to more than 400.</li>
+  <li>In <strong>Huginn</strong>, it settles into a small periodic cycle.</li>
 </ul>
 
-<h3 id="intrinsic-dimension-barely-notices-the-collapse">Intrinsic dimension barely notices the collapse</h3>
+<p>The abrupt collapse in Nanbeige and Dory is the most striking of these patterns. Before examining it directly, we ask whether the other two measures register it.</p>
+
+<h3 id="intrinsic-dimension-remains-stable-at-pass-boundaries">Intrinsic dimension remains stable at pass boundaries</h3>
 
 <p><img src="/assets/img/blog/looped-geometry/twonn.png" alt="TwoNN intrinsic dimension across layers for six models, on a log scale." />
-<em>TwoNN intrinsic dimension. Huginn’s high start is its random initial noise.</em></p>
+<em>TwoNN intrinsic dimension. The high initial value for Huginn reflects its random initial state.</em></p>
 
-<p>TwoNN shows no matching collapse at those boundaries, which is the first hint that the rank collapse is not what it seems.</p>
+<p>TwoNN shows no corresponding drop at these boundaries. The two measures therefore disagree on the same states—a first indication that the collapse in effective rank should not be taken at face value.</p>
 
-<p>Dimension does tend to fall late in the network, and much more on WikiText than on FineWeb:</p>
+<p>Intrinsic dimension does tend to decrease late in the network, more strongly on WikiText than on FineWeb:</p>
 
 <table>
   <thead>
@@ -186,145 +228,143 @@
   </tbody>
 </table>
 
-<p>I first suspected the last token: about 93% of the WikiText passages end in a period. But FineWeb documents that also end in a period still finish near 30 in Muse and Dory, so that is not the main cause. I do not have a good explanation yet.</p>
+<p>One candidate explanation is the identity of the last token, since approximately 93% of the WikiText passages end in a period. However, FineWeb documents ending in a period still reach a final dimension near 30 in Muse and Dory, so this factor cannot be the main cause. The difference between the datasets remains unexplained.</p>
 
-<h3 id="predictions-become-readable-late">Predictions become readable late</h3>
+<h3 id="predictions-become-decodable-late">Predictions become decodable late</h3>
 
 <p><img src="/assets/img/blog/looped-geometry/nll.png" alt="Logit-lens loss across layers for six models. Loss stays high for most of the network and drops near the end." />
-<em>Loss when the output head is applied at each layer (256 texts per dataset).</em></p>
+<em>Logit-lens loss at each layer application (256 texts per dataset).</em></p>
 
-<p>In every model the readout stays poor for most of the depth. Inkling moves toward a prediction at the end of each pass, then starts over. In Dory, about 90% of the improvement comes after the loop has finished.</p>
+<p>In every model, the logit-lens loss remains high through most of the network. Inkling moves toward a prediction at the end of each pass and then restarts. In Dory, approximately 90% of the improvement occurs in the coda, after the final pass.</p>
 
-<p>A high loss inside the loop does not mean the loop is idle. It means the state is not yet in a form the output head can read.</p>
+<p>A high logit-lens loss within the core does not imply that the core is inactive. It indicates only that the state is not yet in a form the output head can decode. Determining what the passes contribute requires comparing them with one another.</p>
 
-<h2 id="do-passes-repeat-refine-or-diverge">Do passes repeat, refine or diverge?</h2>
+<h2 id="similarity-between-passes">Similarity between passes</h2>
+
+<h3 id="correspondence-between-shared-layers">Correspondence between shared layers</h3>
 
 <p><img src="/assets/img/blog/looped-geometry/cka.png" alt="CKA between all pairs of layers for six models. Inkling and Dory show diagonal stripes between passes, and Huginn is one bright block." />
-<em>CKA between every pair of layer applications on FineWeb. All models: <a href="/assets/img/blog/looped-geometry/full/cka_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/cka_wikitext.png">WikiText</a>.</em></p>
+<em>Linear CKA between every pair of layer applications on FineWeb. All models: <a href="/assets/img/blog/looped-geometry/full/cka_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/cka_wikitext.png">WikiText</a>.</em></p>
 
-<p>Faint diagonal stripes in Inkling and Dory mean that a layer in one pass most resembles the same layer in the next. Huginn turns into one bright block, because its later passes hardly change anything.</p>
+<p>The faint diagonal stripes in Inkling and Dory indicate that a core layer in one pass most closely resembles the same layer in the next pass. Huginn instead forms a single block of high similarity because its later passes barely alter the state.</p>
 
-<p>Following one layer across consecutive passes gives a closer view:</p>
+<p>Tracking each core layer across consecutive passes gives a more detailed view:</p>
 
 <p><img src="/assets/img/blog/looped-geometry/similarity.png" alt="Similarity of the same layer in consecutive passes under three indices, with chance levels." />
-<em>The same layer in consecutive passes, on FineWeb. All models: <a href="/assets/img/blog/looped-geometry/full/similarity_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/similarity_wikitext.png">WikiText</a>.</em></p>
+<em>Similarity of the same core layer in consecutive passes on FineWeb. All models: <a href="/assets/img/blog/looped-geometry/full/similarity_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/similarity_wikitext.png">WikiText</a>.</em></p>
+
+<p>The three designs follow distinct trajectories:</p>
 
 <ul>
-  <li><strong>Nanbeige’s</strong> passes start almost unrelated, become similar, then drift apart.</li>
-  <li><strong>Inkling’s</strong> start identical by design, split after one layer, and grow back together.</li>
-  <li><strong>Dory’s</strong> are most alike early in the loop and separate with depth.</li>
+  <li>The two passes of <strong>Nanbeige</strong> begin nearly unrelated, become similar, and then diverge.</li>
+  <li>The passes of <strong>Inkling</strong> begin identical by construction, separate after one layer, and gradually converge again.</li>
+  <li>The passes of <strong>Dory</strong> are most similar early in the core and diverge with depth.</li>
 </ul>
 
-<p><strong>Always check the chance level.</strong> SVCCA reports about 0.9 for every model here, which looks like strong agreement. Shuffle the texts so that nothing should match, and it still reports 0.87–0.89. With only 1,024 texts and thousands of dimensions, it says almost nothing. CKA and CCA restricted to the top 50 components stay well above their own chance levels.</p>
+<p>These comparisons are meaningful only relative to a chance level, which we estimate by shuffling the texts so that no correspondence remains. For the three models shown, SVCCA yields values near 0.9, suggesting strong agreement, yet still returns 0.87–0.89 after shuffling. With 1,024 texts and thousands of dimensions, SVCCA is therefore nearly uninformative in this setting. CKA and CCA on the top 50 components remain well above their respective chance levels, so we rely on those indices.</p>
 
 <h3 id="only-huginn-converges">Only Huginn converges</h3>
 
 <p><img src="/assets/img/blog/looped-geometry/huginn_convergence.png" alt="Huginn's change per pass, gap between random starts, effect of numerical precision, and TwoNN under different starting states." />
-<em>Huginn run for up to 64 passes. Top: both datasets. Bottom left: 16-bit against 32-bit arithmetic. Bottom right: different starting states.</em></p>
+<em>Huginn evaluated for up to 64 passes. Top: both datasets. Bottom left: 16-bit and 32-bit arithmetic. Bottom right: different initial states.</em></p>
 
-<p>Huginn does what the word “loop” suggests. The change per pass shrinks from over 90% to under 2% by pass 32, and two different random starts end in nearly the same state.</p>
+<p>Huginn is the only model that exhibits the iterative refinement the term “loop” might suggest. Its relative change per pass decreases from over 90% to under 2% by pass 32, and two different random initial states lead to nearly the same final state.</p>
 
-<p>Two controls helped me read these curves:</p>
+<p>Two controls clarify these curves. First, the plateau is largely a rounding effect: in 32-bit arithmetic, the change per pass continues to fall well below the 16-bit floor, although we tested this on only eight texts per dataset. Second, the high intrinsic dimension of the early passes originates in the random initialization. It disappears when all texts share the same initial state, and all initializations agree after approximately six passes.</p>
 
-<ul>
-  <li><strong>The plateau is mostly rounding.</strong> In 32-bit arithmetic the change per pass keeps shrinking well below the 16-bit floor. I tested this on only eight texts per dataset.</li>
-  <li><strong>The high early dimension is the noise.</strong> Starting every text from the same state removes it, and all starts agree after about six passes.</li>
-</ul>
+<h2 id="effect-of-the-number-of-passes-on-the-loss">Effect of the number of passes on the loss</h2>
 
-<h2 id="does-an-extra-pass-help">Does an extra pass help?</h2>
-
-<p>I reran each model with different pass counts and measured the final loss.</p>
+<p>The preceding sections describe how passes differ, but not whether those differences matter. We therefore vary the number of passes for each looped model and measure the final loss.</p>
 
 <p><img src="/assets/img/blog/looped-geometry/pass_sweep.png" alt="Final loss against the number of passes for four models." />
-<em>Final loss by number of passes (256 texts per dataset). The vertical axes differ between panels. <a href="/assets/img/blog/looped-geometry/full/pass_sweep.png">All models</a>.</em></p>
+<em>Final loss by number of passes (256 texts per dataset). Vertical axes differ between panels. <a href="/assets/img/blog/looped-geometry/full/pass_sweep.png">All models</a>.</em></p>
 
 <table>
   <thead>
     <tr>
-      <th>Model</th>
-      <th>FineWeb loss, 1 pass → released count</th>
-      <th>One pass more</th>
+      <th>Model (released passes)</th>
+      <th>FineWeb loss, 1 pass → released number</th>
+      <th>Change with one further pass</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>Nanbeige 4.2 (2 passes)</td>
+      <td>Nanbeige 4.2 (2)</td>
       <td>9.08 → 3.61</td>
       <td>+5.64</td>
     </tr>
     <tr>
-      <td>Nanbeige 4.3 (2 passes)</td>
+      <td>Nanbeige 4.3 (2)</td>
       <td>8.74 → 3.92</td>
       <td>+8.72</td>
     </tr>
     <tr>
-      <td>Inkling 2 Mini (3 passes)</td>
+      <td>Inkling 2 Mini (3)</td>
       <td>3.08 → 2.42</td>
       <td>+0.28</td>
     </tr>
     <tr>
-      <td>Inkling 2 Mini Base (3 passes)</td>
+      <td>Inkling 2 Mini Base (3)</td>
       <td>2.93 → 2.35</td>
       <td>+0.17</td>
     </tr>
     <tr>
-      <td>Dory 2.0 (4 passes)</td>
+      <td>Dory 2.0 (4)</td>
       <td>2.93 → 2.86</td>
       <td>+0.11</td>
     </tr>
     <tr>
-      <td>Huginn (32 passes)</td>
+      <td>Huginn (32)</td>
       <td>4.64 → 2.64</td>
-      <td>no change at 48</td>
+      <td>none at 48 passes</td>
     </tr>
   </tbody>
 </table>
 
-<p>Outside Huginn, every model does best at exactly its released pass count. Nanbeige breaks completely at any other. Huginn is nearly flat after about 16 passes, so on this kind of text roughly half of its passes could probably be skipped.</p>
+<p>Aside from Huginn, every model reaches its lowest loss at exactly the released number of passes, and Nanbeige fails at any other. Inkling is a partial exception beyond its training budget: its loss worsens at four passes, then improves again and nearly returns to its three-pass level at six passes—a multiple of its three-pass cycle—in both the base and post-trained checkpoints. In Dory, most of the small improvement over one pass arrives in the second pass, with diminishing returns thereafter. Huginn’s loss is nearly flat after approximately 16 passes, suggesting that about half of its passes could be omitted on this type of text. These results agree with <a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre (2026)</a>, who observes that returns from additional passes cease a few passes beyond the number used in training.</p>
 
-<p>Now put this next to the similarity results. Dory’s consecutive passes differ at least as much as Nanbeige’s or Inkling’s (CKA of 0.72–0.76, against 0.81 and 0.77–0.79). Yet its three extra passes together save only 0.07 nats, while Nanbeige’s second pass saves more than 5. <strong>A large change in geometry is not evidence of a large change in the prediction.</strong></p>
+<p>A comparison with the similarity analysis shows that geometric and functional change are largely decoupled. Consecutive passes of Dory differ at least as much as those of Nanbeige or Inkling, with a mean CKA of 0.72–0.76 compared with 0.81 and 0.77–0.79, respectively. Yet Dory’s three additional passes together reduce the loss by only 0.07 nats, whereas Nanbeige’s second pass reduces it by approximately 5 nats. <strong>A large change in geometry is therefore not evidence of a large change in prediction.</strong></p>
 
-<p>This is a statement about next-token loss on ordinary text, not about usefulness. Dory was <a href="https://arxiv.org/abs/2610.12582">trained to run at one to four loops</a>, so a good one-pass prediction is expected. Its <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16">model card</a> reports that AIME25 rises from 74.8 to 94.6 between one and four loops. Whatever those passes do for reasoning, average next-token loss barely shows it.</p>
+<p>This conclusion concerns next-token loss on ordinary text, not the overall utility of a pass. Dory was trained to operate with one to four passes (<a href="https://arxiv.org/abs/2610.12582">Ladhak et al., 2026</a>), so a strong single-pass prediction is expected. Its <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16">model card</a> reports that accuracy on AIME25 increases from 74.8 to 94.6 between one and four passes. Whatever these passes contribute to reasoning, the average next-token loss barely reflects it.</p>
 
-<h2 id="the-mystery-at-the-pass-boundary">The mystery at the pass boundary</h2>
+<h2 id="the-rank-collapse-at-pass-boundaries">The rank collapse at pass boundaries</h2>
 
-<p>Back to the rank collapse. At the end of a pass in Nanbeige and Dory, a single direction suddenly dominates the cloud.</p>
+<p>The decoupling of geometry and function raises a question about the collapse observed earlier. At pass boundaries in Nanbeige and Dory, a single direction abruptly dominates the variance of the cloud.</p>
 
 <p><img src="/assets/img/blog/looped-geometry/top_direction.png" alt="Share of variance held by the top principal component across layers. Nanbeige and Dory spike at pass boundaries." />
-<em>Variance held by the top principal component. <a href="/assets/img/blog/looped-geometry/full/boundary_direction_profile.png">All models, with the high-norm control</a>.</em></p>
+<em>Share of variance held by the top principal component. <a href="/assets/img/blog/looped-geometry/full/boundary_direction_profile.png">All models, with the high-norm control</a>.</em></p>
 
-<p>It looks like a bottleneck, as if the model squeezed its state before the next pass. I tested that reading in three steps.</p>
+<p>A natural interpretation is that the model compresses its state into a bottleneck before the next pass. We test this interpretation by asking whether the direction is stable, whether it accounts for the collapse, and whether the model depends on it.</p>
 
-<h3 id="step-1-is-it-a-real-stable-direction">Step 1: is it a real, stable direction?</h3>
+<h3 id="stability-of-the-dominant-direction">Stability of the dominant direction</h3>
 
-<p>At each layer I took the top principal component \(v_1^{(\ell)}\) and compared layers by the absolute cosine between their directions.</p>
+<p>For each layer application \(i\), we compute the top principal component \(v_1^{(i)}\) and compare directions by the absolute value of their cosine similarity.</p>
 
 <p><img src="/assets/img/blog/looped-geometry/direction_alignment.png" alt="Alignment of each layer's top direction with the one at the end of pass 1, for Nanbeige and Dory." />
-<em>How well each layer’s top direction matches the one at the end of pass 1. All layer pairs, <a href="/assets/img/blog/looped-geometry/full/boundary_direction_alignment.png">all models</a>.</em></p>
+<em>Alignment of the top direction at each layer application with the top direction at the end of pass 1. All pairs of layer applications: <a href="/assets/img/blog/looped-geometry/full/boundary_direction_alignment.png">all models</a>.</em></p>
 
 <ul>
-  <li><strong>Dory reuses the same direction at all four boundaries</strong>, with cosines of 0.98–1.00. In between, it is not the top direction at all.</li>
-  <li><strong>Nanbeige spikes once</strong>, at the end of pass 1. The direction is almost exactly a single coordinate, number 2279, in both 4.2 and 4.3.</li>
-  <li><strong>It does not depend on the dataset.</strong> FineWeb and WikiText give the same direction, with a cosine of 0.99 or higher.</li>
-  <li><strong>It is not caused by a few extreme texts.</strong> Without the 10% of texts with the largest norms, the direction stays the same. It does weaken: in Nanbeige 4.3 on FineWeb it goes from 76% of the variance to 45%.</li>
+  <li><strong>Recurrence.</strong> Dory reuses the same direction at all four pass boundaries, with cosine similarities of 0.98–1.00; unlike Nanbeige, this direction is distributed across many coordinates rather than aligned with a single axis. Between boundaries, it is no longer the top component. Nanbeige shows a single spike at the end of pass 1, where the direction aligns almost exactly with one coordinate (index 2279) in both versions 4.2 and 4.3.</li>
+  <li><strong>Dataset independence.</strong> FineWeb and WikiText yield the same direction, with a cosine similarity of at least 0.99.</li>
+  <li><strong>Robustness to outliers.</strong> Excluding the 10% of texts with the largest norms leaves the direction unchanged but reduces its dominance. In Nanbeige 4.3 on FineWeb, its share of the variance drops from 76% to 45%.</li>
 </ul>
 
-<p>Looping is not strictly required for this. Qwen has a weaker spike at layer 27, with 14–25% of the variance.</p>
+<p>Looping is not strictly necessary for this phenomenon: Qwen, a non-looped model, shows a weaker spike at layer 27, where the top component—mostly concentrated on a single coordinate—holds 14–25% of the variance.</p>
 
-<h3 id="step-2-does-it-explain-the-collapse">Step 2: does it explain the collapse?</h3>
+<h3 id="contribution-to-the-collapse">Contribution to the collapse</h3>
 
-<p>I removed the top 1, 2, 5 or 10 components and measured again.</p>
+<p>Next, we remove the top 1, 2, 5, or 10 principal components and recompute the effective rank.</p>
 
-<p><img src="/assets/img/blog/looped-geometry/pc_removal.png" alt="RankMe after removing the top 0, 1, 2, 5 or 10 principal components." />
-<em>Effective rank on FineWeb after removing top components. All models, with TwoNN and CKA: <a href="/assets/img/blog/looped-geometry/full/pc_removal_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/pc_removal_wikitext.png">WikiText</a>.</em></p>
+<p><img src="/assets/img/blog/looped-geometry/pc_removal.png" alt="RankMe after removing the top 0, 1, 2, 5, or 10 principal components." />
+<em>Effective rank on FineWeb after removing the top principal components. All models, with TwoNN and CKA: <a href="/assets/img/blog/looped-geometry/full/pc_removal_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/pc_removal_wikitext.png">WikiText</a>. Full CKA maps after PC removal: <a href="/assets/img/blog/looped-geometry/full/pc_removal_cka_fineweb.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/pc_removal_cka_wikitext.png">WikiText</a>.</em></p>
 
 <table>
   <thead>
     <tr>
       <th>RankMe on FineWeb</th>
-      <th>One layer before</th>
-      <th>At the boundary</th>
-      <th>Top component removed</th>
+      <th>One layer application before</th>
+      <th>At the pass boundary</th>
+      <th>Boundary, top component removed</th>
     </tr>
   </thead>
   <tbody>
@@ -367,25 +407,25 @@
   </tbody>
 </table>
 
-<p>One component accounts for most of the collapse. <strong>Inkling is different.</strong> Its dips survive the removal of ten components, going from about 130 to 360 when nearby layers sit near 600. Its compression is spread over many directions.</p>
+<p>In Nanbeige and Dory, a single component accounts for most of the collapse—and for the sharp dark boundary bands in their CKA maps. Removing just the top principal component largely restores consecutive-layer CKA across pass boundaries, turning abrupt discontinuities back into smooth transitions. Inkling behaves differently: its contractions persist even after removing ten components, with the effective rank rising from approximately 130 to 360 while neighboring layer applications remain near 600. The compression in Inkling is therefore distributed over many directions.</p>
 
-<h3 id="step-3-does-the-model-need-it">Step 3: does the model need it?</h3>
+<h3 id="functional-role-of-the-dominant-direction">Functional role of the dominant direction</h3>
 
-<p>The real test is to remove the direction while the model runs. At a chosen layer, for every token:</p>
+<p>Whether the model depends on this direction can be determined only by intervention. During the forward pass, we modify the state of every token at a chosen layer application:</p>
 
 \[h' = h - \alpha\,\big((h-\mu)^\top v_1\big)\,v_1\]
 
-<p>Here \(\mu\) and \(v_1\) come from separate held-out documents, and \(\alpha\) goes from 0 (no change) to 1 (full removal). I compared this with three controls: removing a random direction, making an edit of the <em>same size</em> in a random direction, and repeating everything in the middle of a pass.</p>
+<p>Here, the mean \(\mu\) and the direction \(v_1\) are estimated on separate held-out documents, and \(\alpha\) ranges from 0 (no change) to 1 (complete removal of the variation along \(v_1\)). We compare this intervention with three controls: removing a random direction, applying an edit of equal magnitude along a random direction, and running the same interventions mid-pass.</p>
 
 <p><img src="/assets/img/blog/looped-geometry/boundary_direction_ablation.png" alt="Change in loss when the dominant direction is removed, against controls, at pass boundaries and mid-pass." />
-<em>Change in loss on FineWeb (96 documents, bands are 95% intervals). The dominant direction (red) lies on top of the random-direction line at zero. All sites: <a href="/assets/img/blog/looped-geometry/full/boundary_direction_ablation.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/boundary_direction_ablation_wikitext.png">WikiText</a>.</em></p>
+<em>Change in loss on FineWeb (96 documents; bands show 95% intervals). The curve for the dominant direction (red) coincides with the random-direction curve at zero. All sites: <a href="/assets/img/blog/looped-geometry/full/boundary_direction_ablation.png">FineWeb</a>, <a href="/assets/img/blog/looped-geometry/full/boundary_direction_ablation_wikitext.png">WikiText</a>.</em></p>
 
 <table>
   <thead>
     <tr>
       <th>Change in loss at \(\alpha = 1\), FineWeb / WikiText</th>
       <th>Dominant direction removed</th>
-      <th>Same size, random direction</th>
+      <th>Equal magnitude, random direction</th>
     </tr>
   </thead>
   <tbody>
@@ -420,34 +460,34 @@
       <td>+2.53 / +3.24</td>
     </tr>
     <tr>
-      <td>Dory, all four at once</td>
+      <td>Dory, all four boundaries</td>
       <td>−0.004 / −0.008</td>
       <td>+4.96 / +5.43</td>
     </tr>
     <tr>
-      <td>Qwen, layer 27 (no loop)</td>
+      <td>Qwen, layer 27 (non-looped)</td>
       <td>+0.063 / +0.038</td>
       <td>+0.06 / +0.08</td>
     </tr>
   </tbody>
 </table>
 
-<p>At the boundaries, the direction that holds more than half of the variance can be deleted without measurable harm. An equally large edit in a random direction does damage, sometimes severe. Qwen is the useful contrast: removing its spike does cost something, about as much as a random edit on FineWeb and half as much on WikiText.</p>
+<p>At pass boundaries, variation along a direction holding 40–76% of the variance can be removed without measurable harm, whereas an edit of equal magnitude along a random direction increases the loss, in some cases severely. In Dory, that random-edit penalty is far larger at the first and fourth boundaries than at the second and third, suggesting that the model relies most heavily on the initial state write and the final handoff into the coda while the two intermediate boundaries have a much smaller effect on next-token prediction. Qwen provides an informative contrast: removing its dominant direction does increase the loss, by about as much as the random edit on FineWeb and roughly half as much on WikiText.</p>
 
-<p>Removing a random direction also does nothing, but that is a weak control because it takes away almost no variance. The same-size edit is the fair comparison.</p>
+<p>Removing a random direction also has no effect, but that control is weak because a random direction carries almost no variance; the equal-magnitude edit is the appropriate comparison.</p>
 
-<p>Away from the boundaries, removing a layer’s own top direction costs under 0.01 nats in Dory. Nanbeige 4.3 shows large losses at some mid-pass layers, but these come from a few tokens with extreme values, a known effect called <a href="https://arxiv.org/abs/2402.17762">massive activations</a>. Sparing those tokens makes the loss disappear.</p>
+<p>Away from the pass boundaries, removing the top direction of a layer application costs less than 0.01 nats in Dory. Nanbeige 4.3 incurs large loss increases at some mid-pass layers—much larger than in version 4.2—but these stem from a few tokens with extreme activation values, a phenomenon known as <em>massive activations</em> (<a href="https://arxiv.org/abs/2402.17762">Sun et al., 2024</a>). Those increases disappear when these tokens are excluded from the intervention.</p>
 
-<h3 id="why-nothing-happens">Why nothing happens</h3>
+<h3 id="the-connection-discards-the-dominant-direction">The connection discards the dominant direction</h3>
 
-<p>The next pass never sees it. I measured how much of the variance lies along the direction before and after the handoff between passes:</p>
+<p>The connection between passes explains why this intervention has no effect. We measure the share of variance along the dominant direction immediately before and after the connection:</p>
 
 <table>
   <thead>
     <tr>
       <th>Share of variance along the direction</th>
-      <th>At the boundary</th>
-      <th>In what the next stage reads</th>
+      <th>At the pass boundary</th>
+      <th>In the state read by the next stage</th>
     </tr>
   </thead>
   <tbody>
@@ -464,22 +504,22 @@
   </tbody>
 </table>
 
-<p>In Nanbeige, the normalization between passes gives coordinate 2279 the smallest weight of all 3,072. In Dory, the direction lies almost entirely in coordinates that the gated update barely lets through. The model writes something large, then its own handoff throws it away.</p>
+<p>In Nanbeige, the normalization between passes assigns coordinate 2279 the smallest weight of all 3,072 coordinates. In Dory, the direction lies almost entirely within coordinates that the gated update barely transmits. In both cases, the model writes a large-magnitude component that its own connection then discards.</p>
 
-<p>There is one wrinkle. In Nanbeige, removing the direction’s <em>average</em> value as well costs 0.5–1.2 nats. What varies between tokens is irrelevant, but the constant offset is not. Part of the reason is that it sets the scale of the normalization that follows.</p>
+<p>One qualification applies. In Nanbeige, removing the <em>mean</em> along this direction in addition to the variation increases the loss by 0.5–1.2 nats. Holding the normalization denominator fixed at its unedited value cuts this penalty roughly in half, showing that the constant offset matters both because it sets the normalization scale and through its own contribution to the next pass. In Dory, by contrast, removing the mean along the boundary direction still has almost no effect on the loss.</p>
 
-<p>So this is not a bottleneck. <strong>The state that is actually passed on never collapses</strong>: its own top direction holds only 4–10% of the variance. If you study geometry in looped models, measure after the handoff, not before it.</p>
+<p>The collapse is therefore not a bottleneck. <strong>The state transmitted to the next pass never collapses</strong>: its own top direction holds only 4–10% of the variance. Accordingly, studies of looped models should measure geometry after the connection rather than before it.</p>
 
-<h2 id="do-shared-layers-repeat-the-same-work">Do shared layers repeat the same work?</h2>
+<h2 id="similarity-of-layer-updates">Similarity of layer updates</h2>
 
-<p>The diagonal stripes suggested that a layer does similar work in every pass. States are a blunt tool for checking this, because neighbouring states resemble each other anyway. So I looked at what each layer <em>adds</em>:</p>
+<p>The remaining question is whether a shared layer performs the same work in each pass, as the diagonal stripes in the CKA maps suggest. States are poorly suited to this question because the residual stream accumulates, making neighboring states similar regardless of what each layer computes. We therefore compare the updates themselves:</p>
 
 \[U_{t,\ell} = h_{t,\ell+1} - h_{t,\ell}\]
 
-<p>I then computed CKA between the updates of pass \(t\) and pass \(t+1\), for the same layer and for different layers. For the models without a loop, I compared the first half of the network with the second.</p>
+<p>We compute CKA between the updates of passes \(t\) and \(t+1\), both for the same core layer and for different core layers. For the non-looped models, we compare the first half of the network with the second half.</p>
 
-<p><img src="/assets/img/blog/looped-geometry/update_similarity.png" alt="CKA between layer updates in consecutive passes for Qwen, Inkling and Dory, with averages for same and different layers." />
-<em>Top: similarity of updates between passes 1 and 2 on FineWeb. Bottom: averages over all consecutive passes. <a href="/assets/img/blog/looped-geometry/full/update_similarity.png">All models</a>.</em></p>
+<p><img src="/assets/img/blog/looped-geometry/update_similarity.png" alt="CKA between layer updates in consecutive passes for Qwen, Inkling, and Dory, with averages for same and different layers." />
+<em>Top: similarity between the updates of passes 1 and 2 on FineWeb. Bottom: averages over all pairs of consecutive passes. <a href="/assets/img/blog/looped-geometry/full/update_similarity.png">All models</a>.</em></p>
 
 <table>
   <thead>
@@ -521,14 +561,14 @@
       <td>0.96</td>
     </tr>
     <tr>
-      <td>Qwen (no loop)</td>
+      <td>Qwen (non-looped)</td>
       <td>0.39</td>
       <td>0.40</td>
       <td>0.74</td>
       <td>0.75</td>
     </tr>
     <tr>
-      <td>Muse (no loop)</td>
+      <td>Muse (non-looped)</td>
       <td>0.40</td>
       <td>0.42</td>
       <td>0.62</td>
@@ -537,46 +577,49 @@
   </tbody>
 </table>
 
-<p>In Dory, a layer’s update best matches its own update in the neighbouring pass 95% of the time. The gap between same and different layers is wider for updates than for states in every looped model, and there is none without a loop. WikiText shows the same pattern, more weakly.</p>
+<p>Across consecutive passes on FineWeb, a layer’s update is most similar to its own update in the neighboring pass almost every time in Huginn, Dory, and Inkling (92–98%), and nearly half the time in Nanbeige, compared with at most 6% in the non-looped controls. In every looped model, the gap between same-layer and different-layer similarity is wider for updates than for states, and the non-looped models show no such gap. WikiText exhibits the same pattern to a lesser degree: in Nanbeige, layer-to-layer state correspondence on WikiText is no longer distinguishable from chance under a layer-permutation test, whereas update correspondence remains strongly significant.</p>
 
-<p>Perhaps this is not surprising, since the weights are the same. But it did not have to be so: the inputs change from pass to pass, and in Dory the layers are even told which pass they are in.</p>
+<p>Shared weights make this result plausible but do not guarantee it. The input to each layer changes from pass to pass, and in Dory the layers are also conditioned on the pass index. Even so, shared layers retain a recognizable role across passes.</p>
 
-<h2 id="what-i-take-from-this">What I take from this</h2>
+<p>Comparing matched pairs within a family also confirms that these geometric signatures remain largely stable across training stages. Inkling 2 Mini and its base checkpoint share nearly identical rank, dimension, and cross-pass similarity profiles, differing mainly in stronger WikiText update self-matching in the base model and slightly sharper degradation beyond three passes after post-training. Nanbeige 4.2 and 4.3 likewise share the same pass behavior and even the same dominant boundary coordinate, differing chiefly in stronger mid-pass massive activations in version 4.3.</p>
 
-<ol>
-  <li><strong>“Looped” is not one behaviour.</strong> Huginn settles. Inkling restarts each pass from the same input. Dory repeats similar steps on a changing state. Nanbeige only works as a two-stage network. The wiring between passes seems to matter more than the number of passes.</li>
-  <li><strong>Similarity does not measure usefulness.</strong> Two passes can look quite different and matter little to the loss, or look alike and matter a lot.</li>
-  <li><strong>Large variance does not mean important.</strong> The biggest direction in the state can be one the model is about to discard. Rank and similarity numbers need an intervention behind them before they support a claim about function.</li>
-</ol>
+<h2 id="discussion">Discussion</h2>
+
+<p>Taken together, the results support three conclusions.</p>
+
+<p><strong>Looped transformers operate in distinct modes.</strong> Huginn converges toward a fixed state. Inkling restarts each pass from the prelude output. Dory applies similar updates to a changing state. Nanbeige functions only as a two-stage network. Across these models, the connection between passes appears to matter more than the number of passes. Small-model experiments by <a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Louapre (2026)</a> likewise find that the connection shapes behavior: without a gate, the state norm grows with every pass, whereas a gated update keeps it stable.</p>
+
+<p><strong>Similarity and functional importance are complementary measurements.</strong> Two passes may differ substantially while having little effect on the loss, or resemble each other while having a large one.</p>
+
+<p><strong>Interventions reveal which directions matter.</strong> The largest direction in a state may be one the model is about to discard. Rank and similarity measurements therefore need interventional support before they can sustain claims about function.</p>
 
 <h2 id="limitations">Limitations</h2>
 
 <ul>
-  <li><strong>Few designs.</strong> There is about one model family per loop design, and they differ in size, data and training. I cannot separate the effect of the loop from the rest.</li>
-  <li><strong>Last token only.</strong> The geometry describes how texts are arranged relative to each other, not the tokens within a text. The estimates come from 1,024 texts and have no error bars, so trust trends more than exact values.</li>
-  <li><strong>Next-token loss only.</strong> I did not test how each pass affects reasoning.</li>
-  <li><strong>Ablations are limited.</strong> They cover the models with a spike (Nanbeige, Dory and Qwen), on 96 documents per dataset cut to 256 tokens.</li>
-  <li><strong>My own port of Dory.</strong> I reimplemented it in PyTorch. I checked its recurrent layer against NVIDIA’s reference, but not the full model’s outputs.</li>
+  <li><strong>Last-token representations.</strong> The geometry describes how texts are arranged relative to one another, not how tokens are arranged within a text. Our estimates are based on 1,024 texts and reported without error bars, so trends are more reliable than exact values.</li>
+  <li><strong>Next-token loss.</strong> We do not evaluate how individual passes affect reasoning.</li>
 </ul>
 
-<p>The next experiment I would run is to skip or swap individual passes at the released pass count. If Dory’s middle passes really repeat similar steps, dropping one should do little harm. If Inkling’s passes are distinct stages, swapping two should hurt.</p>
+<p>A direct extension would be to omit or swap individual passes while keeping the released number of passes as the baseline. If Dory’s intermediate passes repeat similar computations, omitting one should have little effect; if Inkling’s passes constitute distinct stages, swapping two of them should increase the loss.</p>
 
-<h2 id="references">References</h2>
+<h2 class="unnumbered" id="references">References</h2>
 
 <ul>
-  <li>Dehghani et al., <a href="https://arxiv.org/abs/1807.03819">Universal Transformers</a></li>
-  <li>Geiping et al., <a href="https://arxiv.org/abs/2502.05171">Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach</a> (Huginn)</li>
-  <li><a href="https://arxiv.org/abs/2610.12582">One Model to Loop Them All: Elastic Latent Recurrence for Language Models</a> (Dory 2.0)</li>
-  <li>Garrido et al., <a href="https://arxiv.org/abs/2210.02885">RankMe: Assessing the downstream performance of pretrained self-supervised representations by their rank</a></li>
-  <li>Facco et al., <a href="https://doi.org/10.1038/s41598-017-11873-y">Estimating the intrinsic dimension of datasets by a minimal neighborhood information</a> (TwoNN)</li>
-  <li>Kornblith et al., <a href="https://arxiv.org/abs/1905.00414">Similarity of Neural Network Representations Revisited</a> (CKA)</li>
-  <li>Raghu et al., <a href="https://arxiv.org/abs/1706.05806">SVCCA: Singular Vector Canonical Correlation Analysis for Deep Learning Dynamics and Interpretability</a></li>
-  <li>Morcos et al., <a href="https://arxiv.org/abs/1806.05759">Insights on representational similarity in neural networks with canonical correlation</a></li>
-  <li><a href="https://arxiv.org/abs/2509.23024">Tracing the Representation Geometry of Language Models from Pretraining to Post-training</a></li>
-  <li><a href="https://arxiv.org/abs/2511.20315">Geometry of Decision Making in Language Models</a></li>
-  <li>Penedo et al., <a href="https://arxiv.org/abs/2406.17557">The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale</a></li>
-  <li>Sun et al., <a href="https://arxiv.org/abs/2402.17762">Massive Activations in Large Language Models</a></li>
-  <li>Merity et al., <a href="https://arxiv.org/abs/1609.07843">Pointer Sentinel Mixture Models</a> (WikiText)</li>
+  <li>Dehghani et al. (2018). <a href="https://arxiv.org/abs/1807.03819">Universal Transformers</a>.</li>
+  <li>Facco et al. (2017). <a href="https://doi.org/10.1038/s41598-017-11873-y">Estimating the intrinsic dimension of datasets by a minimal neighborhood information</a>.</li>
+  <li>Garrido et al. (2022). <a href="https://arxiv.org/abs/2210.02885">RankMe: Assessing the downstream performance of pretrained self-supervised representations by their rank</a>.</li>
+  <li>Geiping et al. (2025). <a href="https://arxiv.org/abs/2502.05171">Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach</a>.</li>
+  <li>Joshi et al. (2025). <a href="https://arxiv.org/abs/2511.20315">Geometry of Decision Making in Language Models</a>.</li>
+  <li>Kornblith et al. (2019). <a href="https://arxiv.org/abs/1905.00414">Similarity of Neural Network Representations Revisited</a>.</li>
+  <li>Ladhak et al. (2026). <a href="https://arxiv.org/abs/2610.12582">One Model to Loop Them All: Elastic Latent Recurrence for Language Models</a>.</li>
+  <li>Li et al. (2025). <a href="https://arxiv.org/abs/2509.23024">Tracing the Representation Geometry of Language Models from Pretraining to Post-training</a>.</li>
+  <li>Louapre (2026). <a href="https://huggingface.co/spaces/dlouapre/looped-transformers">Looped Transformers: Thinking twice with the same weights</a>.</li>
+  <li>Merity et al. (2016). <a href="https://arxiv.org/abs/1609.07843">Pointer Sentinel Mixture Models</a>.</li>
+  <li>Morcos et al. (2018). <a href="https://arxiv.org/abs/1806.05759">Insights on representational similarity in neural networks with canonical correlation</a>.</li>
+  <li>nostalgebraist (2020). <a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens">Interpreting GPT: the logit lens</a>.</li>
+  <li>Penedo et al. (2024). <a href="https://arxiv.org/abs/2406.17557">The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale</a>.</li>
+  <li>Raghu et al. (2017). <a href="https://arxiv.org/abs/1706.05806">SVCCA: Singular Vector Canonical Correlation Analysis for Deep Learning Dynamics and Interpretability</a>.</li>
+  <li>Sun et al. (2024). <a href="https://arxiv.org/abs/2402.17762">Massive Activations in Large Language Models</a>.</li>
 </ul>
 
   </div>

@@ -5,12 +5,19 @@
 .post-date { color: var(--text-muted); }
 
 .post-list { margin: 20px 0 0; padding: 0; list-style: none; }
-.post-list li { margin-bottom: 24px; }
-.post-list p { margin: 4px 0 0; }
+.post-list li { margin-bottom: 16px; }
+.post-list .post-date { font-size: 13px; }
 
 .post-body { margin-top: 24px; overflow-wrap: break-word; }
 .post-body h2 { margin: 32px 0 8px; }
 .post-body h3 { margin: 24px 0 8px; font-size: 18px; }
+/* Section numbers (1, 1.1, ...) for posts with `numbered: true`. */
+.numbered { --heading: #1e5b3a; counter-reset: section; }
+.numbered h2:not(.unnumbered) { counter-increment: section; counter-reset: subsection; }
+.numbered h3:not(.unnumbered) { counter-increment: subsection; }
+.numbered h2, .numbered h3 { color: var(--heading); }
+.numbered h2:not(.unnumbered)::before { content: counter(section) "\2002"; }
+.numbered h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "\2002"; }
 .post-body img { display: block; max-width: 100%; height: auto; margin: 20px auto; }
 .post-body blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid var(--border); }
 .post-body table { display: block; max-width: 100%; overflow-x: auto; margin: 16px 0; border-collapse: collapse; font-size: 13px; }
