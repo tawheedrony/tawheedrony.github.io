@@ -25,3 +25,6 @@ __pycache__/
 /*.drawio.png
 /*.png
 Gemfile.lock
+
+# local clones of related code, for reference only
+/external/

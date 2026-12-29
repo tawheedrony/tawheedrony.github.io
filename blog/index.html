@@ -1,0 +1,18 @@
+---
+layout: blog
+title: Blog
+description: Blog posts by Tawheed Islam.
+---
+<h1 class="blog-title">Blog</h1>
+{%- if site.posts.size == 0 %}
+<p class="blog-empty">No posts yet.</p>
+{%- else %}
+<ul class="post-list">
+  {%- for post in site.posts %}
+  <li>
+    <a href="{{ post.url | relative_url }}">{{ post.title | escape_once }}</a>
+    {% include post-meta.html post=post %}
+  </li>
+  {%- endfor %}
+</ul>
+{%- endif %}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    {%- assign desc = page.description | default: page.excerpt | default: site.title | markdownify | strip_html | normalize_whitespace | truncate: 200 | escape_once %}
+    {%- assign full_title = page.title | append: " | " | append: site.title | escape_once %}
+    <title>{{ full_title }}</title>
+    <meta name="author" content="{{ site.title }}">
+    <meta name="description" content="{{ desc }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta property="og:title" content="{{ page.title | escape_once }}">
+    <meta property="og:description" content="{{ desc }}">
+    <meta property="og:type" content="{% if page.date %}article{% else %}website{% endif %}">
+    <meta property="og:url" content="{{ page.url | absolute_url }}">
+    <meta property="og:image" content="{{ page.image | default: '/assets/img/prof_pic.jpg' | absolute_url }}">
+    <link rel="canonical" href="{{ page.url | absolute_url }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎩</text></svg>">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" type="text/css" href="{{ '/assets/css/barron.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+    <link rel="stylesheet" type="text/css" href="{{ '/assets/css/blog.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+    {%- if page.math %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body)"></script>
+    {%- endif %}
+  </head>
+
+  <body>
+    <main class="page blog">
+      <nav class="blog-nav">
+        <a href="{{ '/' | relative_url }}">{{ site.title }}</a>
+        {%- if page.date %} &nbsp;/&nbsp; <a href="{{ '/blog/' | relative_url }}">Blog</a>{% endif %}
+      </nav>
+      {{ content }}
+    </main>
+  </body>
+</html>

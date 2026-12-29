@@ -6,10 +6,19 @@ collections:
   news:
     output: false
 
+defaults:
+  - scope:
+      path: ""
+      type: posts
+    values:
+      layout: post
+      permalink: /blog/:title/
+
 plugins:
   - jekyll-sitemap
 
 exclude:
+  - external
   - Gemfile
   - Gemfile.lock
   - LICENSE

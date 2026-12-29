@@ -1,0 +1,3 @@
+{%- assign words = include.post.content | strip_html | number_of_words -%}
+{%- assign minutes = words | divided_by: 200.0 | ceil | at_least: 1 -%}
+<div class="post-date"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%b %-d, %Y" }}</time> &middot; {{ minutes }} min read{% if include.code %} &middot; <a href="{{ include.code }}">Code</a>{% endif %}</div>

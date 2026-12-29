@@ -6,7 +6,8 @@ Personal website, <https://tawheedrony.github.io>, built with [Jekyll](https://j
 | --------------------- | --------------------------- |
 | Home page, papers     | `index.html`                |
 | News items            | `_news/` (one file each)    |
-| Styles                | `assets/css/barron.css`     |
+| Blog posts            | `_posts/YYYY-MM-DD-name.md` (start from `_drafts/post-template.md`) |
+| Styles                | `assets/css/barron.css`, `assets/css/blog.css` |
 | Project pages         | `projects/<name>/` (standalone) |
 | CV                    | `cv/resume.tex` → `assets/pdf/TawheedIslam_Resume.pdf` (rebuild with `./cv/build.sh`, needs Docker) |
 
@@ -19,6 +20,8 @@ docker compose up --build
 ```
 
 Then open <http://localhost:4000>. Edits reload the page automatically; rebuild the image (`--build`) after changing the `Gemfile`.
+
+To preview drafts too: `docker compose run --rm --service-ports site bundle exec jekyll serve --host 0.0.0.0 --drafts`.
 
 Without Docker: `bundle install && bundle exec jekyll serve --livereload`.
 

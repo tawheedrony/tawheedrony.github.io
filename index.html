@@ -39,6 +39,7 @@ title: Tawheed Islam
           <p class="bio-links">
             <a href="mailto:tawheedrony@gmail.com">Email</a> &nbsp;/&nbsp;
             <a href="{{ '/assets/pdf/TawheedIslam_Resume.pdf' | relative_url }}">CV</a> &nbsp;/&nbsp;
+            <a href="{{ '/blog/' | relative_url }}">Blog</a> &nbsp;/&nbsp;
             <a href="https://github.com/tawheedrony">GitHub</a> &nbsp;/&nbsp;
             <a href="https://www.linkedin.com/in/tawheed-rony">LinkedIn</a>
           </p>
@@ -56,6 +57,20 @@ title: Tawheed Islam
         <li><span class="news-date">{{ n.date | date: "%b %Y" }}</span> {{ n.content | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
         {%- endfor %}
       </ul>
+      {%- if site.posts.size > 0 %}
+
+      <section class="section-header">
+        <h2>Blog</h2>
+      </section>
+      <ul class="news-list">
+        {%- for post in site.posts limit: 3 %}
+        <li><span class="news-date">{{ post.date | date: "%b %Y" }}</span> <a href="{{ post.url | relative_url }}">{{ post.title | escape_once }}</a></li>
+        {%- endfor %}
+        {%- if site.posts.size > 3 %}
+        <li><a href="{{ '/blog/' | relative_url }}">All posts</a></li>
+        {%- endif %}
+      </ul>
+      {%- endif %}
 
       <section class="section-header">
         <h2>Research</h2>
